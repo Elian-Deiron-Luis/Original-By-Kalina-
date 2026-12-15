@@ -17,16 +17,32 @@ import {
   STORE_UPDATED_EVENT,
 } from '../shared/storage';
 import { loadWallpaperVideo } from '../shared/video-store';
+import { averageColor, wallpaperTint, type Rgb } from '../shared/contrast';
 
 type Filter = 'All' | Category;
 
-const FILTERS: Filter[] = ['All', ...CATEGORY_ORDER];
+type WallpaperTint = { wash: string; surface: string };
 
-function wallpaperStyle(wallpaper: string): JSX.CSSProperties | undefined {
-  if (!wallpaper) return undefined;
-  return {
-    backgroundImage: `linear-gradient(rgba(247, 242, 234, 0.74), rgba(247, 242, 234, 0.74)), url("${wallpaper}")`,
-  };
+const FILTERS: Filter[] = ['All', ...CATEGORY_ORDER];
+const DEFAULT_WASH = 'rgba(247, 242, 234, 0.74)';
+const DEFAULT_HERO_MAIN = '/images/folded-shirts.jpg';
+const DEFAULT_HERO_SMALL = '/images/atelier-rack.jpg';
+
+function tintFrom(color: Rgb | null): WallpaperTint | null {
+  return color ? wallpaperTint(color) : null;
+}
+
+function shopStyle(wallpaper: string, tint: WallpaperTint | null): JSX.CSSProperties {
+  const style: Record<string, string> = {};
+  if (tint) {
+    style['--shop-wash'] = tint.wash;
+    style['--shop-surface'] = tint.surface;
+  }
+  if (wallpaper) {
+    const wash = tint?.wash ?? DEFAULT_WASH;
+    style.backgroundImage = `linear-gradient(${wash}, ${wash}), url("${wallpaper}")`;
+  }
+  return style as JSX.CSSProperties;
 }
 
 function ProductCard({ product }: { product: Product }) {
@@ -56,6 +72,9 @@ export function CustomerApp() {
   const [products, setProducts] = useState<Product[]>(() => loadPublicCatalog());
   const [storefront, setStorefront] = useState<Storefront>(() => loadPublicStorefront());
   const [videoUrl, setVideoUrl] = useState('');
+  const [videoPortrait, setVideoPortrait] = useState(false);
+  const [imagePortrait, setImagePortrait] = useState(false);
+  const [wallpaperTint, setWallpaperTint] = useState<WallpaperTint | null>(null);
   const [filter, setFilter] = useState<Filter>('All');
 
   useEffect(() => {
@@ -88,6 +107,8 @@ export function CustomerApp() {
 
     if (storefront.wallpaperType !== 'video') {
       setVideoUrl('');
+      setVideoPortrait(false);
+      setWallpaperTint(null);
       return;
     }
 
@@ -99,6 +120,7 @@ export function CustomerApp() {
           return;
         }
         objectUrl = URL.createObjectURL(blob);
+        setVideoPortrait(false);
         setVideoUrl(objectUrl);
       })
       .catch(() => {
@@ -110,6 +132,41 @@ export function CustomerApp() {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [storefront.wallpaperType, storefront.wallpaperVersion]);
+
+  useEffect(() => {
+    if (storefront.wallpaperType !== 'image' || !storefront.wallpaper) {
+      setImagePortrait(false);
+      return;
+    }
+
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      if (cancelled) return;
+      setImagePortrait(image.naturalHeight > image.naturalWidth);
+      setWallpaperTint(tintFrom(averageColor(image, image.naturalWidth, image.naturalHeight)));
+    };
+    image.onerror = () => {
+      if (cancelled) return;
+      setImagePortrait(false);
+      setWallpaperTint(null);
+    };
+    image.src = storefront.wallpaper;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storefront.wallpaperType, storefront.wallpaper]);
+
+  function handleVideoMetadata(event: JSX.TargetedEvent<HTMLVideoElement, Event>) {
+    const video = event.currentTarget;
+    setVideoPortrait(video.videoHeight > video.videoWidth);
+  }
+
+  function handleVideoFrame(event: JSX.TargetedEvent<HTMLVideoElement, Event>) {
+    const video = event.currentTarget;
+    setWallpaperTint(tintFrom(averageColor(video, video.videoWidth, video.videoHeight)));
+  }
 
   const visibleProducts = useMemo(
     () => products.filter((product) => product.published),
@@ -142,6 +199,15 @@ export function CustomerApp() {
 
   const hasVideoWallpaper = storefront.wallpaperType === 'video' && videoUrl !== '';
   const hasImageWallpaper = storefront.wallpaperType === 'image' && storefront.wallpaper !== '';
+  const hasPortraitWallpaper =
+    (hasVideoWallpaper && videoPortrait) || (hasImageWallpaper && imagePortrait);
+
+  const copy = storefront.copy;
+  const heroImages = storefront.heroImages;
+  const heroMain = heroImages[0] || DEFAULT_HERO_MAIN;
+  const heroSmall = heroImages[1] || DEFAULT_HERO_SMALL;
+  const heroGallery = heroImages.slice(2);
+  const heroNote = copy.heroNote.replace('{count}', String(visibleProducts.length));
 
   return (
     <div
@@ -151,25 +217,29 @@ export function CustomerApp() {
           : hasImageWallpaper
             ? 'shop--wallpaper'
             : ''
-      }`}
-      style={hasImageWallpaper ? wallpaperStyle(storefront.wallpaper) : undefined}
+      } ${hasPortraitWallpaper ? 'shop--wallpaper-vertical' : ''}`}
+      style={shopStyle(hasImageWallpaper ? storefront.wallpaper : '', wallpaperTint)}
     >
       {hasVideoWallpaper && (
-        <video
-          class="shop-wallpaper-video"
-          src={videoUrl}
-          autoPlay
-          loop
-          muted
-          playsInline
-          aria-hidden="true"
-          ref={(element) => {
-            if (element) element.muted = true;
-          }}
-        />
+        <div class="shop-wallpaper-layer">
+          <video
+            class="shop-wallpaper-video"
+            src={videoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden="true"
+            ref={(element) => {
+              if (element) element.muted = true;
+            }}
+            onLoadedMetadata={handleVideoMetadata}
+            onLoadedData={handleVideoFrame}
+          />
+        </div>
       )}
       <div class="shop-announcement">
-        <span>The studio edit is here — considered pieces for everyday dressing.</span>
+        <span>{copy.announcement}</span>
       </div>
 
       <header class="shop-header">
@@ -190,7 +260,7 @@ export function CustomerApp() {
             ))}
           </nav>
           <a class="shop-header__cta" href="#collection" onClick={handleAnchorClick}>
-            Browse the edit
+            {copy.headerCta}
             <ArrowDownIcon />
           </a>
         </div>
@@ -199,21 +269,17 @@ export function CustomerApp() {
       <main>
         <section class="shop-hero" aria-labelledby="shop-hero-title">
           <div class="shop-hero__copy">
-            <p class="eyebrow">Original By Kalina · The catalog</p>
-            <h1 id="shop-hero-title">Pieces you’ll reach for, again and again.</h1>
-            <p class="shop-hero__lead">
-              Shirts, t-shirts and shoes chosen for slow mornings, long days and everything in
-              between.
-            </p>
+            <p class="eyebrow">{copy.heroEyebrow}</p>
+            <h1 id="shop-hero-title">{copy.heroTitle}</h1>
+            <p class="shop-hero__lead">{copy.heroLead}</p>
             <div class="shop-hero__actions">
               <a class="button button--primary" href="#collection" onClick={handleAnchorClick}>
-                Explore the collection
+                {copy.heroCta}
                 <ArrowDownIcon />
               </a>
               <span class="shop-hero__note">
                 <SparkleIcon />
-                {visibleProducts.length} {visibleProducts.length === 1 ? 'piece' : 'pieces'} in the
-                edit
+                {heroNote}
               </span>
             </div>
           </div>
@@ -221,32 +287,48 @@ export function CustomerApp() {
           <div class="shop-hero__visual">
             <figure class="shop-hero__main">
               <img
-                src="/images/folded-shirts.jpg"
-                alt="Folded collared shirts in cream and burgundy on a wooden table"
+                src={heroMain}
+                alt={
+                  heroMain === DEFAULT_HERO_MAIN
+                    ? 'Folded collared shirts in cream and burgundy on a wooden table'
+                    : 'Photo from the Original By Kalina studio'
+                }
               />
             </figure>
             <figure class="shop-hero__small">
               <img
-                src="/images/atelier-rack.jpg"
-                alt="A rail of soft neutral clothes in the studio"
+                src={heroSmall}
+                alt={
+                  heroSmall === DEFAULT_HERO_SMALL
+                    ? 'A rail of soft neutral clothes in the studio'
+                    : 'Another studio photo from Original By Kalina'
+                }
               />
             </figure>
             <div class="shop-hero__tag">
-              <span>This season</span>
-              <strong>The everyday edit</strong>
+              <span>{copy.heroTagLabel}</span>
+              <strong>{copy.heroTagTitle}</strong>
             </div>
           </div>
         </section>
 
+        {heroGallery.length > 0 && (
+          <div class="shop-gallery" aria-label="More studio photos">
+            {heroGallery.map((src, index) => (
+              <figure class="shop-gallery__item" key={`${index}-${src.slice(-24)}`}>
+                <img src={src} alt={`Studio photo ${index + 1}`} />
+              </figure>
+            ))}
+          </div>
+        )}
+
         <section class="shop-collection" id="collection" aria-labelledby="shop-collection-title">
           <div class="shop-section-head">
             <div>
-              <p class="eyebrow">The collection</p>
-              <h2 id="shop-collection-title">Find your everyday pieces.</h2>
+              <p class="eyebrow">{copy.collectionEyebrow}</p>
+              <h2 id="shop-collection-title">{copy.collectionTitle}</h2>
             </div>
-            <p class="shop-section-head__note">
-              A small, considered edit. New pieces arrive as the studio grows.
-            </p>
+            <p class="shop-section-head__note">{copy.collectionNote}</p>
           </div>
 
           <div class="shop-filters" role="group" aria-label="Filter by category">
@@ -289,7 +371,7 @@ export function CustomerApp() {
         <div class="shop-footer__inner">
           <div class="shop-footer__brand">
             <BrandMark tone="light" logo={storefront.logo} />
-            <p>A considered wardrobe for every day.</p>
+            <p>{copy.footerLine}</p>
           </div>
           <ul class="shop-footer__categories" aria-label="Catalog categories">
             {CATEGORY_ORDER.map((category) => (

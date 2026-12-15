@@ -74,8 +74,8 @@ export function OwnerShell({ session, view, onNavigate, onSignOut, children }: O
         <div class="sidebar__note">
           <span class="sidebar__label">Owner only</span>
           <p>
-            You can edit the catalog, photos, logo and wallpaper. Customers only see published
-            pieces in their app.
+            You can edit the catalog, the customer page words and photos, the logo and wallpaper.
+            Customers only see published pieces in their app.
           </p>
         </div>
 

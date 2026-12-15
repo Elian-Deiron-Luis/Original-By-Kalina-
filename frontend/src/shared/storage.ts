@@ -1,9 +1,11 @@
 import {
+  DEFAULT_COPY,
   DEFAULT_STOREFRONT,
   DEMO_ACCOUNT,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
   type Category,
+  type CustomerCopy,
   type Order,
   type OrderStatus,
   type Product,
@@ -150,6 +152,24 @@ function writeProducts(key: string, products: Product[]): void {
   }
 }
 
+function parseCopy(value: unknown): CustomerCopy {
+  const copy: CustomerCopy = { ...DEFAULT_COPY };
+  if (!isRecord(value)) return copy;
+
+  (Object.keys(DEFAULT_COPY) as (keyof CustomerCopy)[]).forEach((key) => {
+    const entry = value[key];
+    if (typeof entry === 'string') copy[key] = entry;
+  });
+  return copy;
+}
+
+function parseHeroImages(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === 'string' && item.length > 0)
+    .slice(0, 8);
+}
+
 function parseStorefront(value: unknown): Storefront | null {
   if (!isRecord(value) || typeof value.logo !== 'string' || typeof value.wallpaper !== 'string') {
     return null;
@@ -161,6 +181,8 @@ function parseStorefront(value: unknown): Storefront | null {
     wallpaper: wallpaperType === 'video' ? '' : value.wallpaper,
     wallpaperType,
     wallpaperVersion: typeof value.wallpaperVersion === 'string' ? value.wallpaperVersion : '',
+    heroImages: parseHeroImages(value.heroImages),
+    copy: parseCopy(value.copy),
   };
 }
 
@@ -244,7 +266,11 @@ export function loadOwnerStorefront(): Storefront {
   const stored = readStorefront(OWNER_STOREFRONT_KEY);
   if (stored) return stored;
 
-  const seed = { ...DEFAULT_STOREFRONT };
+  const seed: Storefront = {
+    ...DEFAULT_STOREFRONT,
+    heroImages: [],
+    copy: { ...DEFAULT_COPY },
+  };
   writeStorefront(OWNER_STOREFRONT_KEY, seed);
   return seed;
 }
@@ -260,6 +286,8 @@ export function saveOwnerStorefront(storefront: Storefront): boolean {
     wallpaper: wallpaperType === 'video' ? '' : (storefront.wallpaper ?? ''),
     wallpaperType,
     wallpaperVersion: wallpaperType === 'video' ? (storefront.wallpaperVersion ?? '') : '',
+    heroImages: parseHeroImages(storefront.heroImages),
+    copy: parseCopy(storefront.copy),
   };
   if (!writeStorefront(OWNER_STOREFRONT_KEY, clean)) return false;
   if (!writeStorefront(PUBLIC_STOREFRONT_KEY, clean)) return false;
@@ -282,8 +310,10 @@ export function loadPublicStorefront(): Storefront {
         wallpaper: ownerStorefront.wallpaper,
         wallpaperType: ownerStorefront.wallpaperType,
         wallpaperVersion: ownerStorefront.wallpaperVersion,
+        heroImages: ownerStorefront.heroImages,
+        copy: ownerStorefront.copy,
       }
-    : { ...DEFAULT_STOREFRONT };
+    : { ...DEFAULT_STOREFRONT, heroImages: [], copy: { ...DEFAULT_COPY } };
 
   writeStorefront(PUBLIC_STOREFRONT_KEY, value);
   return value;

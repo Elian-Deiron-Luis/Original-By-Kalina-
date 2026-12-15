@@ -11,11 +11,17 @@ import { fileToResizedDataUrl } from '../shared/images';
 
 type ProductEditDialogProps = {
   product: Product;
+  isNew?: boolean;
   onSave: (product: Product) => void;
   onClose: () => void;
 };
 
-export function ProductEditDialog({ product, onSave, onClose }: ProductEditDialogProps) {
+export function ProductEditDialog({
+  product,
+  isNew = false,
+  onSave,
+  onClose,
+}: ProductEditDialogProps) {
   const [name, setName] = useState(product.name);
   const [category, setCategory] = useState<Category>(product.category);
   const [price, setPrice] = useState(String(product.price));
@@ -125,8 +131,8 @@ export function ProductEditDialog({ product, onSave, onClose }: ProductEditDialo
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-dialog-title">
         <div class="dialog__header">
           <div>
-            <p class="eyebrow">Edit piece</p>
-            <h2 id="edit-dialog-title">{product.name}</h2>
+            <p class="eyebrow">{isNew ? 'New piece' : 'Edit piece'}</p>
+            <h2 id="edit-dialog-title">{isNew ? 'New piece' : product.name}</h2>
           </div>
           <button
             type="button"

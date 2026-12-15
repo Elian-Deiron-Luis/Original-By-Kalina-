@@ -30,11 +30,46 @@ export type Order = {
   total: number;
 };
 
+export type CustomerCopy = {
+  announcement: string;
+  headerCta: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroLead: string;
+  heroCta: string;
+  heroNote: string;
+  heroTagLabel: string;
+  heroTagTitle: string;
+  collectionEyebrow: string;
+  collectionTitle: string;
+  collectionNote: string;
+  footerLine: string;
+};
+
+export const DEFAULT_COPY: CustomerCopy = {
+  announcement: 'The studio edit is here — considered pieces for everyday dressing.',
+  headerCta: 'Browse the edit',
+  heroEyebrow: 'Original By Kalina · The catalog',
+  heroTitle: 'Pieces you’ll reach for, again and again.',
+  heroLead:
+    'Shirts, t-shirts and shoes chosen for slow mornings, long days and everything in between.',
+  heroCta: 'Explore the collection',
+  heroNote: '{count} pieces in the edit',
+  heroTagLabel: 'This season',
+  heroTagTitle: 'The everyday edit',
+  collectionEyebrow: 'The collection',
+  collectionTitle: 'Find your everyday pieces.',
+  collectionNote: 'A small, considered edit. New pieces arrive as the studio grows.',
+  footerLine: 'A considered wardrobe for every day.',
+};
+
 export type Storefront = {
   logo: string;
   wallpaper: string;
   wallpaperType: 'image' | 'video';
   wallpaperVersion: string;
+  heroImages: string[];
+  copy: CustomerCopy;
 };
 
 export const DEFAULT_STOREFRONT: Storefront = {
@@ -42,6 +77,8 @@ export const DEFAULT_STOREFRONT: Storefront = {
   wallpaper: '',
   wallpaperType: 'image',
   wallpaperVersion: '',
+  heroImages: [],
+  copy: DEFAULT_COPY,
 };
 
 export const CATEGORY_ORDER: Category[] = ['Shirts', 'T-shirts', 'Shoes'];

@@ -1,28 +1,57 @@
 import { useState } from 'preact/hooks';
-import { formatMoney, type Product } from '../shared/demo-data';
+import { formatMoney, PRODUCT_IMAGES, type Product } from '../shared/demo-data';
 import {
   ArrowUpRightIcon,
   CheckIcon,
   CloseIcon,
+  PlusIcon,
+  TrashIcon,
 } from '../shared/icons';
 import { ProductEditDialog } from './product-edit-dialog';
 
 type CatalogPageProps = {
   products: Product[];
   onSaveProduct: (product: Product) => void;
+  onDeleteProduct: (product: Product) => void;
 };
 
-export function CatalogPage({ products, onSaveProduct }: CatalogPageProps) {
-  const [editingId, setEditingId] = useState<string | null>(null);
+function emptyProduct(): Product {
+  return {
+    id: `piece-${Date.now().toString(36)}`,
+    name: '',
+    category: 'Shirts',
+    price: 0,
+    stock: 0,
+    lowStockAt: 5,
+    image: PRODUCT_IMAGES[0].src,
+    details: '',
+    published: true,
+  };
+}
+
+export function CatalogPage({ products, onSaveProduct, onDeleteProduct }: CatalogPageProps) {
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
-  const editingProduct = products.find((product) => product.id === editingId) ?? null;
   const publishedCount = products.filter((product) => product.published).length;
 
   function handleSave(updated: Product) {
     onSaveProduct(updated);
-    setEditingId(null);
-    setNotice(`${updated.name} saved. The customer app is now up to date.`);
+    setEditing(null);
+    setNotice(
+      isNew
+        ? `${updated.name} added. The customer app is now up to date.`
+        : `${updated.name} saved. The customer app is now up to date.`,
+    );
+    setIsNew(false);
+  }
+
+  function handleDelete(product: Product) {
+    onDeleteProduct(product);
+    setDeletingId(null);
+    setNotice(`${product.name} removed. The customer app is now up to date.`);
   }
 
   return (
@@ -32,8 +61,8 @@ export function CatalogPage({ products, onSaveProduct }: CatalogPageProps) {
           <p class="eyebrow">Catalog · Owner only</p>
           <h1>Shape what customers see.</h1>
           <p class="dashboard-header__sub">
-            Edit pieces, update stock and choose what appears in the customer catalog. Customers
-            can only look — these controls live only in your app.
+            Add new pieces, edit them, update stock and choose what appears in the customer
+            catalog. Customers can only look — these controls live only in your app.
           </p>
         </div>
         <a class="button button--primary" href="/" target="_blank" rel="noreferrer">
@@ -63,9 +92,23 @@ export function CatalogPage({ products, onSaveProduct }: CatalogPageProps) {
             <p class="eyebrow">Your pieces</p>
             <h2 id="owner-catalog-title">Catalog</h2>
           </div>
-          <span class="panel__meta">
-            {products.length} pieces · {publishedCount} live
-          </span>
+          <div class="panel__header-actions">
+            <span class="panel__meta">
+              {products.length} pieces · {publishedCount} live
+            </span>
+            <button
+              type="button"
+              class="button button--primary button--small"
+              onClick={() => {
+                setNotice('');
+                setIsNew(true);
+                setEditing(emptyProduct());
+              }}
+            >
+              <PlusIcon />
+              Add a piece
+            </button>
+          </div>
         </div>
 
         <div class="table-wrap">
@@ -123,17 +166,52 @@ export function CatalogPage({ products, onSaveProduct }: CatalogPageProps) {
                       </span>
                     </td>
                     <td class="col-action cell-action">
-                      <button
-                        type="button"
-                        class="button button--outline button--small"
-                        onClick={() => {
-                          setNotice('');
-                          setEditingId(product.id);
-                        }}
-                        aria-label={`Edit ${product.name}`}
-                      >
-                        Edit
-                      </button>
+                      <div class="row-actions">
+                        <button
+                          type="button"
+                          class="button button--outline button--small"
+                          onClick={() => {
+                            setNotice('');
+                            setIsNew(false);
+                            setEditing(product);
+                          }}
+                          aria-label={`Edit ${product.name}`}
+                        >
+                          Edit
+                        </button>
+                        {deletingId === product.id ? (
+                          <>
+                            <button
+                              type="button"
+                              class="button button--danger button--small"
+                              onClick={() => handleDelete(product)}
+                              aria-label={`Confirm delete ${product.name}`}
+                            >
+                              Delete?
+                            </button>
+                            <button
+                              type="button"
+                              class="button button--ghost button--small"
+                              onClick={() => setDeletingId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            class="button button--ghost button--small"
+                            onClick={() => {
+                              setNotice('');
+                              setDeletingId(product.id);
+                            }}
+                            aria-label={`Delete ${product.name}`}
+                          >
+                            <TrashIcon />
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -143,11 +221,12 @@ export function CatalogPage({ products, onSaveProduct }: CatalogPageProps) {
         </div>
       </section>
 
-      {editingProduct && (
+      {editing && (
         <ProductEditDialog
-          product={editingProduct}
+          product={editing}
+          isNew={isNew}
           onSave={handleSave}
-          onClose={() => setEditingId(null)}
+          onClose={() => setEditing(null)}
         />
       )}
 

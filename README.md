@@ -3,7 +3,7 @@
 A shop app for shirts, t-shirts, and shoes. This version is **frontend-only** and has two apps:
 
 - **Customer catalog** at `/` — public and read-only. Customers can browse pieces and filter by category. There is no login and no edit button.
-- **Owner studio** at `/owner/` — protected by the demo login. The owner can see orders, edit pieces and their photos, upload a customer logo, and set the customer wallpaper as a photo or a short video.
+- **Owner studio** at `/owner/` — protected by the demo login. The owner can see orders, add, edit or delete pieces and their photos, edit the words and photos on the customer page, upload a customer logo, and set the customer wallpaper as a photo or a short video.
 
 Both apps run on one Vite server and share browser `localStorage`, so changes in the owner app appear in an open customer tab right away.
 
@@ -32,8 +32,10 @@ This is demo data only. There is no real account and nothing is sent to a server
 3. Open **Orders** to see five demo orders. This page is read-only for now.
 4. Open **Catalog**. Click **Edit** on any piece and change its name, category, price, stock, description, photo, or **Show in customer catalog** switch. Use **Upload photo** to pick a JPG, PNG or WebP from your computer, or choose one of the preset photos.
 5. Click **Save changes**. The customer tab updates by itself. Hidden pieces disappear from the customer app.
-6. Open **Storefront**. Use **Upload logo** to change the logo in the customer header and footer, and **Upload wallpaper** to change the background behind the customer catalog. You can upload a photo (JPG, PNG or WebP) or a short video (MP4 or WebM up to 40 MB). Check the live preview, then click **Save changes**. Videos loop silently in the customer app.
-7. Use the sign-out button to leave the owner app.
+6. In the same **Catalog** page, click **Add a piece** to create a new product. Click **Delete** on a row, then **Delete?** to confirm, to remove a piece.
+7. Open **Storefront**. Use **Upload logo** to change the logo in the customer header and footer, and **Upload wallpaper** to change the background behind the customer catalog. You can upload a photo (JPG, PNG or WebP) or a short video (MP4 or WebM up to 40 MB). Videos loop silently in the customer app. Portrait wallpapers show as a centered vertical column; landscape wallpapers fill the page.
+8. In **Storefront** you can also change the **Customer photos** (the first two are the hero photos, extra ones show in a row below) and edit every line of **Customer words** that customers read. Check the live preview, then click **Save changes**.
+9. Use the sign-out button to leave the owner app.
 
 Customers cannot place real orders yet. The five orders on the Orders page are seeded demo data.
 
@@ -41,7 +43,7 @@ Uploaded images are resized in the browser before they are saved, so they fit in
 
 ## Who can do what
 
-- **Customer app:** loads only the published catalog plus the public logo and wallpaper. It has no login, no order data, and no edit controls.
+- **Customer app:** loads only the published catalog plus the public logo, wallpaper, photos and words. It has no login, no order data, and no edit controls.
 - **Owner app:** requires sign-in. Orders and editing controls live only in this app.
 - **Demo limit:** because this version has no backend, all data lives in the browser. A technical customer could still inspect or change browser data. Real login, real permissions, and saved orders need the FastAPI backend and database in a later step.
 
@@ -74,8 +76,8 @@ Saved in browser `localStorage`:
 - `original-by-kalina:session` — owner sign-in
 - `original-by-kalina:owner-catalog` — all pieces, including hidden drafts
 - `original-by-kalina:public-catalog` — published pieces only (read by the customer app)
-- `original-by-kalina:owner-storefront` — logo and wallpaper choice saved by the owner
-- `original-by-kalina:public-storefront` — logo and wallpaper choice (read by the customer app)
+- `original-by-kalina:owner-storefront` — logo, wallpaper, hero photos and words saved by the owner
+- `original-by-kalina:public-storefront` — the same customer-facing choices (read by the customer app)
 - `original-by-kalina:orders` — demo orders (read by the owner app)
 
 The wallpaper video itself is saved in `IndexedDB` under the database `original-by-kalina-media`.

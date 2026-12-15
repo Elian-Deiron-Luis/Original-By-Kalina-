@@ -58,9 +58,16 @@ export function OwnerApp() {
   }
 
   function handleSaveProduct(updated: Product) {
-    const nextProducts = products.map((product) =>
-      product.id === updated.id ? updated : product,
-    );
+    const exists = products.some((product) => product.id === updated.id);
+    const nextProducts = exists
+      ? products.map((product) => (product.id === updated.id ? updated : product))
+      : [updated, ...products];
+    setProducts(nextProducts);
+    saveOwnerCatalog(nextProducts);
+  }
+
+  function handleDeleteProduct(product: Product) {
+    const nextProducts = products.filter((item) => item.id !== product.id);
     setProducts(nextProducts);
     saveOwnerCatalog(nextProducts);
   }
@@ -92,7 +99,11 @@ export function OwnerApp() {
       )}
       {view === 'orders' && <OrdersPage orders={orders} />}
       {view === 'catalog' && (
-        <CatalogPage products={products} onSaveProduct={handleSaveProduct} />
+        <CatalogPage
+          products={products}
+          onSaveProduct={handleSaveProduct}
+          onDeleteProduct={handleDeleteProduct}
+        />
       )}
       {view === 'storefront' && (
         <StorefrontPage storefront={storefront} onSave={handleSaveStorefront} />
