@@ -3,7 +3,7 @@
 A shop app for shirts, t-shirts, and shoes. This version is **frontend-only** and has two apps:
 
 - **Customer catalog** at `/` — public and read-only. Customers can browse pieces and filter by category. There is no login and no edit button.
-- **Owner studio** at `/owner/` — protected by the demo login. The owner can see orders, edit pieces and their photos, upload a customer logo, and set the customer wallpaper.
+- **Owner studio** at `/owner/` — protected by the demo login. The owner can see orders, edit pieces and their photos, upload a customer logo, and set the customer wallpaper as a photo or a short video.
 
 Both apps run on one Vite server and share browser `localStorage`, so changes in the owner app appear in an open customer tab right away.
 
@@ -32,12 +32,12 @@ This is demo data only. There is no real account and nothing is sent to a server
 3. Open **Orders** to see five demo orders. This page is read-only for now.
 4. Open **Catalog**. Click **Edit** on any piece and change its name, category, price, stock, description, photo, or **Show in customer catalog** switch. Use **Upload photo** to pick a JPG, PNG or WebP from your computer, or choose one of the preset photos.
 5. Click **Save changes**. The customer tab updates by itself. Hidden pieces disappear from the customer app.
-6. Open **Storefront**. Use **Upload logo** to change the logo in the customer header and footer, and **Upload wallpaper** to change the background behind the customer catalog. Check the live preview, then click **Save changes**.
+6. Open **Storefront**. Use **Upload logo** to change the logo in the customer header and footer, and **Upload wallpaper** to change the background behind the customer catalog. You can upload a photo (JPG, PNG or WebP) or a short video (MP4 or WebM up to 40 MB). Check the live preview, then click **Save changes**. Videos loop silently in the customer app.
 7. Use the sign-out button to leave the owner app.
 
 Customers cannot place real orders yet. The five orders on the Orders page are seeded demo data.
 
-Uploaded images are resized in the browser before they are saved, so they fit in `localStorage`. Clear the site data to return to the default logo and cream wallpaper.
+Uploaded images are resized in the browser before they are saved, so they fit in `localStorage`. A wallpaper video is saved in the browser's `IndexedDB` instead (a large file would not fit in `localStorage`). Clear the site data to return to the default logo and cream wallpaper.
 
 ## Who can do what
 
@@ -61,7 +61,7 @@ npm run build
 - `frontend/owner/index.html` — owner app entry
 - `frontend/src/customer/` — customer catalog app
 - `frontend/src/owner/` — owner login, overview, orders, catalog, storefront editor, and edit form
-- `frontend/src/shared/` — brand mark, icons, demo data, storage, image resize helper, shared theme
+- `frontend/src/shared/` — brand mark, icons, demo data, storage, image resize helper, video storage, shared theme
 - `frontend/src/test/` — tests for both apps
 - `backend/` — planned (FastAPI + SQLAlchemy + Alembic with uv)
 - `AGENTS.md` — how we work on this project
@@ -74,9 +74,11 @@ Saved in browser `localStorage`:
 - `original-by-kalina:session` — owner sign-in
 - `original-by-kalina:owner-catalog` — all pieces, including hidden drafts
 - `original-by-kalina:public-catalog` — published pieces only (read by the customer app)
-- `original-by-kalina:owner-storefront` — logo and wallpaper saved by the owner
-- `original-by-kalina:public-storefront` — logo and wallpaper (read by the customer app)
+- `original-by-kalina:owner-storefront` — logo and wallpaper choice saved by the owner
+- `original-by-kalina:public-storefront` — logo and wallpaper choice (read by the customer app)
 - `original-by-kalina:orders` — demo orders (read by the owner app)
+
+The wallpaper video itself is saved in `IndexedDB` under the database `original-by-kalina-media`.
 
 Clear the site data in your browser to reset the demo.
 

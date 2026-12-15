@@ -16,6 +16,7 @@ import {
   PUBLIC_STOREFRONT_KEY,
   STORE_UPDATED_EVENT,
 } from '../shared/storage';
+import { loadWallpaperVideo } from '../shared/video-store';
 
 type Filter = 'All' | Category;
 
@@ -54,6 +55,7 @@ function ProductCard({ product }: { product: Product }) {
 export function CustomerApp() {
   const [products, setProducts] = useState<Product[]>(() => loadPublicCatalog());
   const [storefront, setStorefront] = useState<Storefront>(() => loadPublicStorefront());
+  const [videoUrl, setVideoUrl] = useState('');
   const [filter, setFilter] = useState<Filter>('All');
 
   useEffect(() => {
@@ -79,6 +81,35 @@ export function CustomerApp() {
       window.removeEventListener(STORE_UPDATED_EVENT, refresh);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = '';
+
+    if (storefront.wallpaperType !== 'video') {
+      setVideoUrl('');
+      return;
+    }
+
+    loadWallpaperVideo()
+      .then((blob) => {
+        if (cancelled) return;
+        if (!blob) {
+          setVideoUrl('');
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        setVideoUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setVideoUrl('');
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [storefront.wallpaperType, storefront.wallpaperVersion]);
 
   const visibleProducts = useMemo(
     () => products.filter((product) => product.published),
@@ -109,11 +140,34 @@ export function CustomerApp() {
     scrollToCollection();
   }
 
+  const hasVideoWallpaper = storefront.wallpaperType === 'video' && videoUrl !== '';
+  const hasImageWallpaper = storefront.wallpaperType === 'image' && storefront.wallpaper !== '';
+
   return (
     <div
-      class={`shop ${storefront.wallpaper ? 'shop--wallpaper' : ''}`}
-      style={wallpaperStyle(storefront.wallpaper)}
+      class={`shop ${
+        hasVideoWallpaper
+          ? 'shop--wallpaper shop--wallpaper-video'
+          : hasImageWallpaper
+            ? 'shop--wallpaper'
+            : ''
+      }`}
+      style={hasImageWallpaper ? wallpaperStyle(storefront.wallpaper) : undefined}
     >
+      {hasVideoWallpaper && (
+        <video
+          class="shop-wallpaper-video"
+          src={videoUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-hidden="true"
+          ref={(element) => {
+            if (element) element.muted = true;
+          }}
+        />
+      )}
       <div class="shop-announcement">
         <span>The studio edit is here — considered pieces for everyday dressing.</span>
       </div>

@@ -150,10 +150,18 @@ function writeProducts(key: string, products: Product[]): void {
   }
 }
 
-function isStorefront(value: unknown): value is Storefront {
-  return (
-    isRecord(value) && typeof value.logo === 'string' && typeof value.wallpaper === 'string'
-  );
+function parseStorefront(value: unknown): Storefront | null {
+  if (!isRecord(value) || typeof value.logo !== 'string' || typeof value.wallpaper !== 'string') {
+    return null;
+  }
+
+  const wallpaperType = value.wallpaperType === 'video' ? 'video' : 'image';
+  return {
+    logo: value.logo,
+    wallpaper: wallpaperType === 'video' ? '' : value.wallpaper,
+    wallpaperType,
+    wallpaperVersion: typeof value.wallpaperVersion === 'string' ? value.wallpaperVersion : '',
+  };
 }
 
 function notifyStoreUpdated(): void {
@@ -211,7 +219,7 @@ function readStorefront(key: string): Storefront | null {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (isStorefront(parsed)) return { logo: parsed.logo, wallpaper: parsed.wallpaper };
+    return parseStorefront(parsed);
   } catch {
     // A broken value is replaced with the default storefront below.
   }
@@ -246,7 +254,13 @@ export function loadOwnerStorefront(): Storefront {
  * that the customer app is allowed to read.
  */
 export function saveOwnerStorefront(storefront: Storefront): boolean {
-  const clean: Storefront = { logo: storefront.logo ?? '', wallpaper: storefront.wallpaper ?? '' };
+  const wallpaperType = storefront.wallpaperType === 'video' ? 'video' : 'image';
+  const clean: Storefront = {
+    logo: storefront.logo ?? '',
+    wallpaper: wallpaperType === 'video' ? '' : (storefront.wallpaper ?? ''),
+    wallpaperType,
+    wallpaperVersion: wallpaperType === 'video' ? (storefront.wallpaperVersion ?? '') : '',
+  };
   if (!writeStorefront(OWNER_STOREFRONT_KEY, clean)) return false;
   if (!writeStorefront(PUBLIC_STOREFRONT_KEY, clean)) return false;
   notifyStoreUpdated();
@@ -263,7 +277,12 @@ export function loadPublicStorefront(): Storefront {
 
   const ownerStorefront = readStorefront(OWNER_STOREFRONT_KEY);
   const value: Storefront = ownerStorefront
-    ? { logo: ownerStorefront.logo, wallpaper: ownerStorefront.wallpaper }
+    ? {
+        logo: ownerStorefront.logo,
+        wallpaper: ownerStorefront.wallpaper,
+        wallpaperType: ownerStorefront.wallpaperType,
+        wallpaperVersion: ownerStorefront.wallpaperVersion,
+      }
     : { ...DEFAULT_STOREFRONT };
 
   writeStorefront(PUBLIC_STOREFRONT_KEY, value);

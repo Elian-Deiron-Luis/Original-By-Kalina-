@@ -33,11 +33,15 @@ export type Order = {
 export type Storefront = {
   logo: string;
   wallpaper: string;
+  wallpaperType: 'image' | 'video';
+  wallpaperVersion: string;
 };
 
 export const DEFAULT_STOREFRONT: Storefront = {
   logo: '',
   wallpaper: '',
+  wallpaperType: 'image',
+  wallpaperVersion: '',
 };
 
 export const CATEGORY_ORDER: Category[] = ['Shirts', 'T-shirts', 'Shoes'];

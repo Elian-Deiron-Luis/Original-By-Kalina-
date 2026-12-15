@@ -1,9 +1,17 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Storefront } from '../shared/demo-data';
 import { BrandMark } from '../shared/brand-mark';
 import { AlertIcon, ArrowUpRightIcon, CheckIcon, CloseIcon } from '../shared/icons';
 import { fileToResizedDataUrl } from '../shared/images';
+import {
+  deleteWallpaperVideo,
+  isVideoFile,
+  loadWallpaperVideo,
+  probeVideoFile,
+  saveWallpaperVideo,
+  validateVideoFile,
+} from '../shared/video-store';
 
 type StorefrontPageProps = {
   storefront: Storefront;
@@ -21,10 +29,65 @@ function previewStyle(wallpaper: string): JSX.CSSProperties | undefined {
 
 export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
   const [logo, setLogo] = useState(storefront.logo);
-  const [wallpaper, setWallpaper] = useState(storefront.wallpaper);
+  const [wallpaper, setWallpaper] = useState(
+    storefront.wallpaperType === 'image' ? storefront.wallpaper : '',
+  );
+  const [wallpaperType, setWallpaperType] = useState<'image' | 'video'>(
+    storefront.wallpaperType,
+  );
+  const [wallpaperVersion, setWallpaperVersion] = useState(storefront.wallpaperVersion);
+  const [videoUrl, setVideoUrl] = useState('');
+  const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<UploadKind | ''>('');
+  const [saving, setSaving] = useState(false);
+  const videoUrlRef = useRef('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const initial = storefront;
+
+    if (initial.wallpaperType === 'video') {
+      loadWallpaperVideo()
+        .then((blob) => {
+          if (cancelled) return;
+          if (!blob) {
+            setWallpaperType('image');
+            setWallpaper('');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+          videoUrlRef.current = url;
+          setVideoUrl(url);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setWallpaperType('image');
+          setWallpaper('');
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      if (videoUrlRef.current) {
+        URL.revokeObjectURL(videoUrlRef.current);
+        videoUrlRef.current = '';
+      }
+    };
+    // Only load the saved video when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function clearVideoPreview() {
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current);
+      videoUrlRef.current = '';
+    }
+    setVideoUrl('');
+    setPendingVideoFile(null);
+  }
 
   async function handleUpload(kind: UploadKind, file: File | undefined) {
     if (!file) return;
@@ -33,6 +96,20 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
     setBusy(kind);
 
     try {
+      if (kind === 'wallpaper' && isVideoFile(file)) {
+        validateVideoFile(file);
+        await probeVideoFile(file);
+        const objectUrl = URL.createObjectURL(file);
+        if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+        videoUrlRef.current = objectUrl;
+        setVideoUrl(objectUrl);
+        setPendingVideoFile(file);
+        setWallpaperType('video');
+        setWallpaper('');
+        setWallpaperVersion(String(Date.now()));
+        return;
+      }
+
       const dataUrl =
         kind === 'logo'
           ? await fileToResizedDataUrl(file, {
@@ -50,42 +127,103 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
       if (kind === 'logo') {
         setLogo(dataUrl);
       } else {
+        clearVideoPreview();
+        setWallpaperType('image');
+        setWallpaperVersion('');
         setWallpaper(dataUrl);
       }
     } catch (uploadError) {
       setError(
         uploadError instanceof Error
           ? uploadError.message
-          : 'We could not read that image. Try a JPG or PNG file.',
+          : 'We could not read that file. Try a JPG, PNG, MP4 or WebM file.',
       );
     } finally {
       setBusy('');
     }
   }
 
-  function removeImage(kind: UploadKind) {
+  function removeAsset(kind: 'logo' | 'wallpaper') {
     setNotice('');
     setError('');
     if (kind === 'logo') {
       setLogo('');
-    } else {
-      setWallpaper('');
+      return;
     }
+    clearVideoPreview();
+    setWallpaperType('image');
+    setWallpaperVersion('');
+    setWallpaper('');
   }
 
-  function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement, Event>) {
+  async function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement, Event>) {
     event.preventDefault();
+    if (saving || busy) return;
     setNotice('');
     setError('');
 
-    if (onSave({ logo, wallpaper })) {
+    if (wallpaperType === 'video' && !videoUrl) {
+      setError('The video wallpaper is still loading. Please try again in a moment.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (wallpaperType === 'video') {
+        if (pendingVideoFile) {
+          try {
+            await saveWallpaperVideo(pendingVideoFile);
+          } catch {
+            setError(
+              'Could not save the video because browser storage is unavailable or full. Try a shorter or smaller video.',
+            );
+            return;
+          }
+        }
+
+        const saved = onSave({
+          logo,
+          wallpaper: '',
+          wallpaperType: 'video',
+          wallpaperVersion: wallpaperVersion || String(Date.now()),
+        });
+        if (!saved) {
+          setError(
+            'Could not save the storefront because browser storage is full. Try removing the custom logo or image.',
+          );
+          return;
+        }
+        setPendingVideoFile(null);
+      } else {
+        const saved = onSave({
+          logo,
+          wallpaper,
+          wallpaperType: 'image',
+          wallpaperVersion: '',
+        });
+        if (!saved) {
+          setError(
+            'Could not save these images because browser storage is full. Try smaller images.',
+          );
+          return;
+        }
+        clearVideoPreview();
+        setWallpaperVersion('');
+        try {
+          await deleteWallpaperVideo();
+        } catch {
+          // Removing the old video is best effort; the customer app ignores it now.
+        }
+      }
+
       setNotice('Storefront saved. The customer app is now up to date.');
-    } else {
-      setError(
-        'Could not save these images because browser storage is full. Try smaller images.',
-      );
+    } finally {
+      setSaving(false);
     }
   }
+
+  const hasVideo = wallpaperType === 'video' && videoUrl !== '';
+  const hasWallpaper = hasVideo || (wallpaperType === 'image' && wallpaper !== '');
 
   return (
     <div class="page-stack">
@@ -94,8 +232,8 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
           <p class="eyebrow">Storefront · Owner only</p>
           <h1>Make the customer app feel like you.</h1>
           <p class="dashboard-header__sub">
-            Upload your logo and the wallpaper behind the customer catalog. Customers only see
-            what you save here — these controls stay in your app.
+            Upload your logo and a wallpaper image or video behind the customer catalog.
+            Customers only see what you save here — these controls stay in your app.
           </p>
         </div>
         <a class="button button--primary" href="/" target="_blank" rel="noreferrer">
@@ -153,7 +291,7 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
                     type="file"
                     accept="image/*"
                     aria-label="Upload logo"
-                    disabled={busy !== ''}
+                    disabled={busy !== '' || saving}
                     onChange={(event) => {
                       const input = event.currentTarget;
                       const file = input.files?.[0];
@@ -166,7 +304,7 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
                   <button
                     type="button"
                     class="button button--ghost button--small"
-                    onClick={() => removeImage('logo')}
+                    onClick={() => removeAsset('logo')}
                   >
                     Remove logo
                   </button>
@@ -179,14 +317,42 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
               <div class="media-card__head">
                 <div>
                   <h3 id="storefront-wallpaper-title">Customer wallpaper</h3>
-                  <p>The background behind the customer catalog. Text stays easy to read.</p>
+                  <p>
+                    The background behind the customer catalog. Use a photo or a short video —
+                    text stays easy to read.
+                  </p>
                 </div>
-                <span class="panel__meta">{wallpaper ? 'Custom wallpaper' : 'Default cream'}</span>
+                <span class="panel__meta">
+                  {wallpaperType === 'video'
+                    ? 'Custom video'
+                    : wallpaper
+                      ? 'Custom wallpaper'
+                      : 'Default cream'}
+                </span>
               </div>
 
               <div class="media-card__preview media-card__preview--wallpaper">
-                {wallpaper ? (
-                  <img class="media-card__wallpaper" src={wallpaper} alt="Custom wallpaper preview" />
+                {hasVideo ? (
+                  <video
+                    class="media-card__wallpaper"
+                    src={videoUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    aria-label="Custom video wallpaper preview"
+                    ref={(element) => {
+                      if (element) element.muted = true;
+                    }}
+                  />
+                ) : wallpaperType === 'video' ? (
+                  <span class="media-card__empty">Loading video…</span>
+                ) : wallpaper ? (
+                  <img
+                    class="media-card__wallpaper"
+                    src={wallpaper}
+                    alt="Custom wallpaper preview"
+                  />
                 ) : (
                   <span class="media-card__empty">Soft antique cream background</span>
                 )}
@@ -196,14 +362,14 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
                 <label class="button button--outline button--small media-upload">
                   {busy === 'wallpaper'
                     ? 'Reading wallpaper…'
-                    : wallpaper
+                    : hasWallpaper
                       ? 'Change wallpaper'
                       : 'Upload wallpaper'}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/*"
                     aria-label="Upload wallpaper"
-                    disabled={busy !== ''}
+                    disabled={busy !== '' || saving}
                     onChange={(event) => {
                       const input = event.currentTarget;
                       const file = input.files?.[0];
@@ -212,21 +378,27 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
                     }}
                   />
                 </label>
-                {wallpaper && (
+                {(wallpaperType === 'video' || wallpaper) && (
                   <button
                     type="button"
                     class="button button--ghost button--small"
-                    onClick={() => removeImage('wallpaper')}
+                    onClick={() => removeAsset('wallpaper')}
                   >
-                    Remove wallpaper
+                    {wallpaperType === 'video' ? 'Remove video' : 'Remove wallpaper'}
                   </button>
                 )}
-                <span class="photo-upload-hint">JPG or PNG. Large images are resized.</span>
+                <span class="photo-upload-hint">
+                  JPG, PNG, MP4 or WebM up to 40 MB. Videos loop silently.
+                </span>
               </div>
             </section>
 
             <div class="storefront-actions">
-              <button type="submit" class="button button--primary" disabled={busy !== ''}>
+              <button
+                type="submit"
+                class="button button--primary"
+                disabled={busy !== '' || saving}
+              >
                 Save changes
               </button>
             </div>
@@ -238,7 +410,24 @@ export function StorefrontPage({ storefront, onSave }: StorefrontPageProps) {
               <h2>Customer app</h2>
             </div>
 
-            <div class="storefront-preview" style={previewStyle(wallpaper)}>
+            <div
+              class={`storefront-preview ${hasVideo ? 'storefront-preview--video' : ''}`}
+              style={!hasVideo && wallpaperType === 'image' ? previewStyle(wallpaper) : undefined}
+            >
+              {hasVideo && (
+                <video
+                  class="storefront-preview__video"
+                  src={videoUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  aria-hidden="true"
+                  ref={(element) => {
+                    if (element) element.muted = true;
+                  }}
+                />
+              )}
               <div class="storefront-preview__bar">
                 <BrandMark logo={logo} />
                 <span class="storefront-preview__nav" aria-hidden="true">
