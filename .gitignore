@@ -1,0 +1,13 @@
+# Environment files (keep the example file)
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+.venv/
+
+# Local data and Neon
+*.db
+.neon
