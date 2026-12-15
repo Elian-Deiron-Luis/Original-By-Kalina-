@@ -43,6 +43,15 @@ export function ArrowDownIcon() {
   );
 }
 
+export function ArrowUpRightIcon() {
+  return (
+    <Icon size={18}>
+      <path d="M7 17 17 7" />
+      <path d="M8 7h9v9" />
+    </Icon>
+  );
+}
+
 export function EyeIcon() {
   return (
     <Icon size={18}>
@@ -155,6 +164,23 @@ export function SparkleIcon() {
     <Icon size={17}>
       <path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3Z" />
       <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" />
+    </Icon>
+  );
+}
+
+export function CloseIcon() {
+  return (
+    <Icon size={18}>
+      <path d="m6 6 12 12" />
+      <path d="M18 6 6 18" />
+    </Icon>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <Icon size={18}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
     </Icon>
   );
 }

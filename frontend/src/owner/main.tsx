@@ -1,6 +1,7 @@
 import { render } from 'preact';
-import { App } from './app';
-import './styles.css';
+import '../shared/theme.css';
+import './owner.css';
+import { OwnerApp } from './owner-app';
 
 const root = document.getElementById('app');
 
@@ -8,4 +9,4 @@ if (!root) {
   throw new Error('App root element not found');
 }
 
-render(<App />, root);
+render(<OwnerApp />, root);

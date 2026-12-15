@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Order, Product } from '../shared/demo-data';
+import {
+  clearSession,
+  loadOrders,
+  loadOwnerCatalog,
+  loadSession,
+  saveOwnerCatalog,
+  saveSession,
+  type Session,
+} from '../shared/storage';
+import { CatalogPage } from './catalog-page';
+import { LoginPage } from './login-page';
+import { OrdersPage } from './orders-page';
+import { OverviewPage } from './overview-page';
+import { OwnerShell, type OwnerView } from './owner-shell';
+
+function getViewFromHash(): OwnerView {
+  const hash = window.location.hash.replace(/^#/, '');
+  return hash === 'orders' || hash === 'catalog' ? hash : 'overview';
+}
+
+export function OwnerApp() {
+  const [session, setSession] = useState<Session | null>(() => loadSession());
+  const [products, setProducts] = useState<Product[]>(() => loadOwnerCatalog());
+  const [orders] = useState<Order[]>(() => loadOrders());
+  const [view, setView] = useState<OwnerView>(() => getViewFromHash());
+
+  useEffect(() => {
+    const handleHashChange = () => setView(getViewFromHash());
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  function navigate(nextView: OwnerView) {
+    setView(nextView);
+    try {
+      const nextUrl = `${window.location.pathname}${window.location.search}#${nextView}`;
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Updating the address is nice to have; navigation already works without it.
+    }
+  }
+
+  function handleLogin(nextSession: Session) {
+    saveSession(nextSession);
+    setSession(nextSession);
+    navigate('overview');
+  }
+
+  function handleSignOut() {
+    clearSession();
+    setSession(null);
+  }
+
+  function handleSaveProduct(updated: Product) {
+    const nextProducts = products.map((product) =>
+      product.id === updated.id ? updated : product,
+    );
+    setProducts(nextProducts);
+    saveOwnerCatalog(nextProducts);
+  }
+
+  if (!session) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  return (
+    <OwnerShell
+      session={session}
+      view={view}
+      onNavigate={navigate}
+      onSignOut={handleSignOut}
+    >
+      {view === 'overview' && (
+        <OverviewPage
+          session={session}
+          products={products}
+          orders={orders}
+          onNavigate={navigate}
+        />
+      )}
+      {view === 'orders' && <OrdersPage orders={orders} />}
+      {view === 'catalog' && (
+        <CatalogPage products={products} onSaveProduct={handleSaveProduct} />
+      )}
+    </OwnerShell>
+  );
+}

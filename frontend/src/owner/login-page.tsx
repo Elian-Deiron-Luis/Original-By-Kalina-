@@ -1,8 +1,7 @@
 import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
-import { DEMO_ACCOUNT } from '../lib/demo';
-import { buildDemoSession, type Session } from '../lib/storage';
-import { BrandMark } from './brand-mark';
+import { BrandMark } from '../shared/brand-mark';
+import { DEMO_ACCOUNT } from '../shared/demo-data';
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -11,7 +10,8 @@ import {
   LockIcon,
   MailIcon,
   SparkleIcon,
-} from './icons';
+} from '../shared/icons';
+import { buildDemoSession, type Session } from '../shared/storage';
 
 type LoginPageProps = {
   onLogin: (session: Session) => void;
@@ -69,15 +69,11 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
   return (
     <div class="login-page">
-      <aside class="login-visual" aria-label="Original By Kalina studio">
-        <img
-          class="login-visual__image"
-          src="/images/atelier-rack.jpg"
-          alt=""
-        />
+      <aside class="login-visual" aria-label="Original By Kalina owner studio">
+        <img class="login-visual__image" src="/images/atelier-rack.jpg" alt="" />
         <div class="login-visual__top">
           <BrandMark tone="light" />
-          <span class="login-visual__badge">Studio preview</span>
+          <span class="login-visual__badge">Owner access</span>
         </div>
 
         <div class="login-visual__content">
@@ -88,14 +84,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             with intention.
           </h1>
           <p>
-            Considered pieces for everyday dressing — shirts, tees and shoes, gathered in one calm
-            place.
+            Your private studio for orders, stock and the pieces customers see in the shop.
           </p>
         </div>
 
         <div class="login-visual__footer">
           <span>Original By Kalina</span>
-          <span>Est. 2026</span>
+          <span>Owner studio</span>
         </div>
       </aside>
 
@@ -106,10 +101,11 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </div>
 
           <header class="login-heading">
-            <p class="eyebrow">Welcome back</p>
+            <p class="eyebrow">Owner sign in</p>
             <h2>Step into your studio.</h2>
             <p>
-              Sign in to see today’s collection overview and keep shaping Original By Kalina.
+              Sign in to see orders, edit your collection and decide what customers see in the
+              shop.
             </p>
           </header>
 
@@ -221,7 +217,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             </button>
           </section>
 
-          <p class="login-footnote">Frontend demo · saved in this browser only</p>
+          <p class="login-footnote">Owner app · customers can only view the catalog</p>
         </div>
       </main>
     </div>

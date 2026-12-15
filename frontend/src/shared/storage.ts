@@ -1,0 +1,217 @@
+import {
+  DEMO_ACCOUNT,
+  DEMO_ORDERS,
+  DEMO_PRODUCTS,
+  type Category,
+  type Order,
+  type OrderStatus,
+  type Product,
+} from './demo-data';
+
+export const SESSION_STORAGE_KEY = 'original-by-kalina:session';
+export const OWNER_CATALOG_KEY = 'original-by-kalina:owner-catalog';
+export const PUBLIC_CATALOG_KEY = 'original-by-kalina:public-catalog';
+export const ORDERS_STORAGE_KEY = 'original-by-kalina:orders';
+export const STORE_UPDATED_EVENT = 'original-by-kalina:store-updated';
+
+export type Session = {
+  user: {
+    name: string;
+    email: string;
+    role: string;
+  };
+  signedInAt: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isCategory(value: unknown): value is Category {
+  return value === 'Shirts' || value === 'T-shirts' || value === 'Shoes';
+}
+
+function isSession(value: unknown): value is Session {
+  if (!isRecord(value) || !isRecord(value.user)) return false;
+  return (
+    typeof value.signedInAt === 'string' &&
+    typeof value.user.name === 'string' &&
+    typeof value.user.email === 'string' &&
+    typeof value.user.role === 'string'
+  );
+}
+
+function isProduct(value: unknown): value is Product {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    isCategory(value.category) &&
+    typeof value.price === 'number' &&
+    typeof value.stock === 'number' &&
+    typeof value.lowStockAt === 'number' &&
+    typeof value.image === 'string' &&
+    typeof value.details === 'string' &&
+    typeof value.published === 'boolean'
+  );
+}
+
+function isOrderStatus(value: unknown): value is OrderStatus {
+  return value === 'new' || value === 'packing' || value === 'shipped' || value === 'delivered';
+}
+
+function isOrder(value: unknown): value is Order {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.customerName === 'string' &&
+    typeof value.placedAt === 'string' &&
+    isOrderStatus(value.status) &&
+    typeof value.total === 'number' &&
+    Array.isArray(value.items) &&
+    value.items.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.productId === 'string' &&
+        typeof item.name === 'string' &&
+        typeof item.quantity === 'number' &&
+        typeof item.unitPrice === 'number',
+    )
+  );
+}
+
+function cloneProducts(products: Product[]): Product[] {
+  return products.map((product) => ({ ...product }));
+}
+
+function cloneOrders(orders: Order[]): Order[] {
+  return orders.map((order) => ({ ...order, items: order.items.map((item) => ({ ...item })) }));
+}
+
+export function buildDemoSession(): Session {
+  return {
+    user: {
+      name: DEMO_ACCOUNT.name,
+      email: DEMO_ACCOUNT.email,
+      role: DEMO_ACCOUNT.role,
+    },
+    signedInAt: new Date().toISOString(),
+  };
+}
+
+export function loadSession(): Session | null {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isSession(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(session: Session): void {
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // The app still works for this visit when storage is unavailable.
+  }
+}
+
+export function clearSession(): void {
+  try {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
+}
+
+function readProducts(key: string): Product[] | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every(isProduct)) return parsed;
+  } catch {
+    // A broken value is replaced with the demo catalog below.
+  }
+  return null;
+}
+
+function writeProducts(key: string, products: Product[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(products));
+  } catch {
+    // The in-memory catalog is enough for this visit.
+  }
+}
+
+function notifyCatalogUpdated(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(STORE_UPDATED_EVENT));
+  } catch {
+    // Custom events are not available in every test environment.
+  }
+}
+
+/**
+ * Owner catalog: every piece, including drafts hidden from customers.
+ * Opened and saved only by the owner app.
+ */
+export function loadOwnerCatalog(): Product[] {
+  const stored = readProducts(OWNER_CATALOG_KEY);
+  if (stored) return stored;
+
+  const seed = cloneProducts(DEMO_PRODUCTS);
+  saveOwnerCatalog(seed);
+  return seed;
+}
+
+/**
+ * Saves the owner catalog, then refreshes the public catalog
+ * that the customer app is allowed to read.
+ */
+export function saveOwnerCatalog(products: Product[]): void {
+  writeProducts(OWNER_CATALOG_KEY, products);
+  writeProducts(
+    PUBLIC_CATALOG_KEY,
+    products.filter((product) => product.published),
+  );
+  notifyCatalogUpdated();
+}
+
+/**
+ * Public catalog: only pieces the owner has published.
+ * This is the only catalog data the customer app loads.
+ */
+export function loadPublicCatalog(): Product[] {
+  const stored = readProducts(PUBLIC_CATALOG_KEY);
+  if (stored) return stored.filter((product) => product.published);
+
+  const ownerCatalog = readProducts(OWNER_CATALOG_KEY);
+  const fallback = cloneProducts(DEMO_PRODUCTS);
+  const published = (ownerCatalog ?? fallback).filter((product) => product.published);
+
+  writeProducts(PUBLIC_CATALOG_KEY, published);
+  return published;
+}
+
+export function loadOrders(): Order[] {
+  try {
+    const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.every(isOrder)) return parsed;
+    }
+  } catch {
+    // Seed demo orders below when the saved value is broken.
+  }
+
+  const seed = cloneOrders(DEMO_ORDERS);
+  try {
+    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(seed));
+  } catch {
+    // The in-memory orders are enough for this visit.
+  }
+  return seed;
+}
