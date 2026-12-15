@@ -70,7 +70,7 @@ describe('Customer catalog app', () => {
     expect(
       screen.getByRole('heading', { level: 3, name: 'Aria Linen Shirt — Studio' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('$84')).toBeInTheDocument();
+    expect(screen.getByText('DOP 84')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 3, name: 'Noa City Sneaker' })).not.toBeInTheDocument();
     expect(screen.queryByText('Lena Ribbed Tee')).not.toBeInTheDocument();
   });

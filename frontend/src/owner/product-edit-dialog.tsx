@@ -178,7 +178,7 @@ export function ProductEditDialog({
             </div>
 
             <div class="form-field">
-              <label for="edit-price">Price (USD)</label>
+              <label for="edit-price">Price (DOP)</label>
               <input
                 ref={priceRef}
                 id="edit-price"

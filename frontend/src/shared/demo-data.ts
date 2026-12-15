@@ -328,7 +328,7 @@ export function countOrderItems(order: Order): number {
 
 const moneyFormatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'DOP',
   maximumFractionDigits: 0,
 });
 

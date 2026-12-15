@@ -60,7 +60,7 @@ describe('Owner app', () => {
 
     expect(within(statCard('Pieces in stock')).getByText('78')).toBeInTheDocument();
     expect(within(statCard('Pieces in stock')).getByText(/7 styles · 6 live in the shop/i)).toBeInTheDocument();
-    expect(within(statCard('Retail value')).getByText('$5,082')).toBeInTheDocument();
+    expect(within(statCard('Retail value')).getByText('DOP 5,082')).toBeInTheDocument();
     expect(within(statCard('Low stock')).getByText('3')).toBeInTheDocument();
     expect(within(statCard('New orders')).getByText('2')).toBeInTheDocument();
 
@@ -97,7 +97,7 @@ describe('Owner app', () => {
     expect(order).not.toBeNull();
     expect(within(order as HTMLElement).getByText('Sara P.')).toBeInTheDocument();
     expect(within(order as HTMLElement).getByText('Packing')).toBeInTheDocument();
-    expect(within(order as HTMLElement).getByText('$194')).toBeInTheDocument();
+    expect(within(order as HTMLElement).getByText('DOP 194')).toBeInTheDocument();
   });
 
   it('lets the owner edit a piece and shows the change in the customer app', async () => {
@@ -117,7 +117,7 @@ describe('Owner app', () => {
     await user.clear(nameInput);
     await user.type(nameInput, 'Aria Linen Shirt II');
 
-    const priceInput = within(dialog).getByLabelText('Price (USD)');
+    const priceInput = within(dialog).getByLabelText('Price (DOP)');
     await user.clear(priceInput);
     await user.type(priceInput, '82');
 
@@ -150,7 +150,7 @@ describe('Owner app', () => {
     expect(
       screen.getByRole('heading', { level: 3, name: 'Aria Linen Shirt II' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('$82')).toBeInTheDocument();
+    expect(screen.getByText('DOP 82')).toBeInTheDocument();
   });
 
   it('lets the owner hide a piece from the customer app and keeps it hidden after reload', async () => {
@@ -196,12 +196,12 @@ describe('Owner app', () => {
     await user.click(screen.getByRole('button', { name: 'Edit Aria Linen Shirt' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Aria Linen Shirt' });
-    const priceInput = within(dialog).getByLabelText('Price (USD)');
+    const priceInput = within(dialog).getByLabelText('Price (DOP)');
     await user.clear(priceInput);
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
 
     expect(within(dialog).getByRole('alert')).toHaveTextContent(/whole-number price/i);
-    expect(within(dialog).getByLabelText('Price (USD)')).toHaveFocus();
+    expect(within(dialog).getByLabelText('Price (DOP)')).toHaveFocus();
 
     const publicCatalog = JSON.parse(localStorage.getItem(PUBLIC_CATALOG_KEY) ?? '[]') as Array<{
       id: string;

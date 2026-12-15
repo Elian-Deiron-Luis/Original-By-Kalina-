@@ -100,7 +100,7 @@ The apps share a demo data layer in `frontend/src/shared/`. The owner app saves 
 ### Edit piece dialog
 
 - Centered dialog on desktop, bottom sheet on phones, with a dimmed blurred backdrop.
-- Fields: Name, Category, Price (USD), Stock, Photo (choose from local studio photos), Short description, and a "Show in customer catalog" switch.
+- Fields: Name, Category, Price (DOP), Stock, Photo (choose from local studio photos), Short description, and a "Show in customer catalog" switch.
 - Price and stock accept whole numbers of 0 or more. Name and description are required.
 - Validation errors appear inline with `role="alert"`. Escape, Cancel, the close button, and clicking the backdrop close the dialog.
 - Save updates both the owner catalog and the public catalog.
