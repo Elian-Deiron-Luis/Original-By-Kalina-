@@ -1,13 +1,41 @@
 # Original By Kalina
 
-A shop app for shirts, t-shirts, and shoes. This version is **frontend-only** and has two apps:
+Clothing shop app with **two separate apps** and one shared backend:
 
-- **Customer catalog** at `/` — public and read-only. Customers can browse pieces and filter by category. There is no login and no edit button.
-- **Owner studio** at `/owner/` — protected by the demo login. The owner can see orders, edit pieces, and choose what customers see.
+| App | Folder | Who uses it | What it does |
+| --- | --- | --- | --- |
+| **Customer catalog** | `frontend/` | Customers | Browse t-shirts, shirts, pants and shoes, filter by category, pick sizes, add to cart and send an order. Read-only: customers can never edit the shop. |
+| **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products, edit everything customers see on the storefront, and see + manage every customer order. |
+| **API** | `backend/` | Both apps | FastAPI + SQLAlchemy + Alembic. SQLite in development, Neon Postgres in production. |
 
-Both apps run on one Vite server and share browser `localStorage`, so changes in the owner app appear in an open customer tab right away.
+The owner app edits the customer app. Customers do not get any edit tools, and the API rejects edit requests without the owner passcode.
 
-## Run both apps
+## Stack
+
+- Frontend (customer): Preact + TypeScript + Vite in `frontend/`
+- Frontend (owner): Preact + TypeScript + Vite in `owner/`
+- Shared types + demo store: `shared/`
+- Backend: FastAPI + SQLAlchemy + Alembic with `uv` in `backend/`
+- Demo mode: browser `localStorage`, no backend
+- Development: SQLite (`backend/original_kalina.db`)
+- Production: Neon Postgres, hosted on Vercel
+- Design: `DESIGN.md` (colors and fonts), `design.pen` (layout, when added)
+
+## Quick start (development, with backend)
+
+You need Node.js 22+ and `uv`.
+
+**Terminal 1 — backend**
+
+```powershell
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+The first start creates `backend/original_kalina.db` and fills it with 8 demo products. API docs: http://localhost:8000/docs
+
+**Terminal 2 — customer catalog**
 
 ```powershell
 cd frontend
@@ -15,64 +43,118 @@ npm install
 npm run dev
 ```
 
-- Customer app: <http://localhost:5173/>
-- Owner app: <http://localhost:5173/owner/>
+Open http://localhost:5173
 
-### Demo owner login
-
-- **Email:** `kalina@originalbykalina.demo`
-- **Password:** `demo1234`
-
-This is demo data only. There is no real account and nothing is sent to a server.
-
-## Try it
-
-1. Open the customer app and the owner app in two browser tabs.
-2. In the owner app, click **Fill demo details**, then **Enter the studio**.
-3. Open **Orders** to see five demo orders. This page is read-only for now.
-4. Open **Catalog**. Click **Edit** on any piece and change its name, category, price, stock, description, photo, or **Show in customer catalog** switch.
-5. Click **Save changes**. The customer tab updates by itself. Hidden pieces disappear from the customer app.
-6. Use the sign-out button to leave the owner app.
-
-Customers cannot place real orders yet. The five orders on the Orders page are seeded demo data.
-
-## Who can do what
-
-- **Customer app:** loads only the published catalog. It has no login, no order data, and no edit controls.
-- **Owner app:** requires sign-in. Orders and editing controls live only in this app.
-- **Demo limit:** because this version has no backend, all data lives in the browser. A technical customer could still inspect or change browser data. Real login, real permissions, and saved orders need the FastAPI backend and database in a later step.
-
-## Test and build
+**Terminal 3 — owner studio**
 
 ```powershell
-cd frontend
-npm test
+cd owner
+npm install
+npm run dev
+```
+
+Open http://localhost:5174 and enter the owner passcode: **`kalina-demo`** (local default, set `OWNER_PASSWORD` to change it).
+
+Shortcuts from the repo root: `npm run install:all`, `npm run dev:api`, `npm run dev:catalog`, `npm run dev:owner`.
+
+## Demo mode (no backend)
+
+Demo mode saves everything in `localStorage`. From the repo root:
+
+```powershell
+npm run install:all
+npm run demo
+```
+
+Open http://localhost:4173/ (customer) and http://localhost:4173/owner/ (owner, passcode `kalina-demo`).
+Both apps share the same browser data, so owner changes show up in the customer catalog and customer orders show up in the owner studio. To reset demo data, clear the site data of `localhost:4173` in the browser.
+
+To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.local` with `VITE_DEMO_MODE=true`. Note: different ports have separate `localStorage`, so use `npm run demo` to see the same data in both apps.
+
+## How to test the main flow
+
+1. Open the customer catalog and the owner studio.
+2. In the owner studio, open **Storefront** and change the store name or announcement. Save.
+3. Go back to the customer catalog and press refresh (F5). The new text appears.
+4. In the customer catalog, choose a size, add a product to the cart, write your name and phone and place the order. Note the order code (`OBK-XXXXXX`).
+5. In the owner studio, open **Orders**. The order is there with the customer name, phone, items and total. Change the status to **Preparing** or **Delivered**.
+6. In the owner studio, open **Products** and edit a price or hide a product. Refresh the customer catalog to see the change.
+7. Try opening http://localhost:8000/api/owner/orders in the browser: it returns `401 Owner login required`, because only the owner app has the passcode.
+
+## Tests
+
+```powershell
+cd backend
+uv run pytest
+```
+
+Covers: public catalog, owner protection, product create/update/delete reflected in the customer catalog, storefront settings, order creation, stock changes, free shipping, cancel/restock and validation.
+
+Build check for both frontends (also type-checks TypeScript):
+
+```powershell
 npm run build
 ```
 
-14 tests cover the customer catalog, owner login, orders, editing, hiding pieces, validation, and sign-out.
+## API overview
 
-## Project layout
+Public (customer app):
 
-- `frontend/index.html` — customer app entry
-- `frontend/owner/index.html` — owner app entry
-- `frontend/src/customer/` — customer catalog app
-- `frontend/src/owner/` — owner login, overview, orders, catalog, and edit form
-- `frontend/src/shared/` — brand mark, icons, demo data, storage, shared theme
-- `frontend/src/test/` — tests for both apps
-- `backend/` — planned (FastAPI + SQLAlchemy + Alembic with uv)
-- `AGENTS.md` — how we work on this project
-- `DESIGN.md` — colors, fonts, and screen notes
+- `GET /api/products?category=&q=` — visible products (featured first)
+- `GET /api/settings` — storefront settings
+- `POST /api/orders` — place an order (validates stock and sizes, decreases stock)
+- `GET /api/health`
 
-## Demo data
+Owner only (need `X-Owner-Key` header, obtained by logging in with the passcode):
 
-Saved in browser `localStorage`:
+- `POST /api/owner/login`
+- `GET /api/owner/products`, `POST /api/owner/products`, `PUT /api/owner/products/{id}`, `DELETE /api/owner/products/{id}`
+- `GET /api/owner/settings`, `PUT /api/owner/settings`
+- `GET /api/owner/orders`, `PATCH /api/owner/orders/{id}/status`
+- `GET /api/owner/stats`
 
-- `original-by-kalina:session` — owner sign-in
-- `original-by-kalina:owner-catalog` — all pieces, including hidden drafts
-- `original-by-kalina:public-catalog` — published pieces only (read by the customer app)
-- `original-by-kalina:orders` — demo orders (read by the owner app)
+Order statuses: `new`, `preparing`, `shipped`, `delivered`, `cancelled`. Cancelling returns stock to the catalog; reopening takes it again.
 
-Clear the site data in your browser to reset the demo.
+## Environment variables
 
-Demo photos are from [Unsplash](https://unsplash.com).
+Names only are in `.env.example` files. Copy to `.env` / `.env.local` and never commit real values.
+
+| File | Variable | Purpose |
+| --- | --- | --- |
+| `backend/.env.example` | `DATABASE_URL` | SQLite path or Neon Postgres URL. Empty = local SQLite |
+| `backend/.env.example` | `OWNER_PASSWORD` | Owner passcode. Local default `kalina-demo` |
+| `backend/.env.example` | `FRONTEND_ORIGINS` | Extra allowed CORS origins, comma separated |
+| `frontend/.env.example` | `VITE_API_URL` | Backend URL (dev default `http://localhost:8000`) |
+| `frontend/.env.example` | `VITE_DEMO_MODE` | `true` forces localStorage demo mode |
+| `owner/.env.example` | `VITE_API_URL` | Backend URL |
+| `owner/.env.example` | `VITE_DEMO_MODE` | `true` forces localStorage demo mode |
+| `owner/.env.example` | `VITE_CATALOG_URL` | Link to the customer app shown in the sidebar |
+
+## Database migrations
+
+```powershell
+cd backend
+uv run alembic upgrade head
+```
+
+`0001_initial` creates `products`, `store_settings`, `orders` and `order_items`. On startup the app also calls `create_all` and seeds demo data if the tables are empty, which makes local development easy.
+
+## Production notes (Neon + Vercel)
+
+1. Create a Neon project and set `DATABASE_URL` (the backend accepts `postgres://` and switches to the `psycopg` driver automatically).
+2. Run `uv run alembic upgrade head` against the Neon database.
+3. Set `OWNER_PASSWORD` to a strong secret only in Vercel's environment variables.
+4. Deploy the two frontends with `VITE_API_URL` set to the backend URL (production build with `VITE_API_URL` uses the real API, not demo mode).
+5. Never commit `.env`, passwords, keys or tokens.
+
+## Project structure
+
+```
+frontend/     customer catalog app (Preact + Vite)
+owner/        owner studio app (Preact + Vite)
+backend/      FastAPI API, SQLAlchemy models, Alembic migrations, tests
+shared/       TypeScript types + localStorage demo store used by both apps
+scripts/      serve-demo.mjs (serves both built apps on one origin)
+DESIGN.md     colors and fonts
+AGENTS.md     working rules for AI helpers
+```
