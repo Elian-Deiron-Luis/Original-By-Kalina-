@@ -1,4 +1,5 @@
 import {
+  DEFAULT_STOREFRONT,
   DEMO_ACCOUNT,
   DEMO_ORDERS,
   DEMO_PRODUCTS,
@@ -6,11 +7,14 @@ import {
   type Order,
   type OrderStatus,
   type Product,
+  type Storefront,
 } from './demo-data';
 
 export const SESSION_STORAGE_KEY = 'original-by-kalina:session';
 export const OWNER_CATALOG_KEY = 'original-by-kalina:owner-catalog';
 export const PUBLIC_CATALOG_KEY = 'original-by-kalina:public-catalog';
+export const OWNER_STOREFRONT_KEY = 'original-by-kalina:owner-storefront';
+export const PUBLIC_STOREFRONT_KEY = 'original-by-kalina:public-storefront';
 export const ORDERS_STORAGE_KEY = 'original-by-kalina:orders';
 export const STORE_UPDATED_EVENT = 'original-by-kalina:store-updated';
 
@@ -146,7 +150,13 @@ function writeProducts(key: string, products: Product[]): void {
   }
 }
 
-function notifyCatalogUpdated(): void {
+function isStorefront(value: unknown): value is Storefront {
+  return (
+    isRecord(value) && typeof value.logo === 'string' && typeof value.wallpaper === 'string'
+  );
+}
+
+function notifyStoreUpdated(): void {
   try {
     window.dispatchEvent(new CustomEvent(STORE_UPDATED_EVENT));
   } catch {
@@ -177,7 +187,7 @@ export function saveOwnerCatalog(products: Product[]): void {
     PUBLIC_CATALOG_KEY,
     products.filter((product) => product.published),
   );
-  notifyCatalogUpdated();
+  notifyStoreUpdated();
 }
 
 /**
@@ -194,6 +204,70 @@ export function loadPublicCatalog(): Product[] {
 
   writeProducts(PUBLIC_CATALOG_KEY, published);
   return published;
+}
+
+function readStorefront(key: string): Storefront | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (isStorefront(parsed)) return { logo: parsed.logo, wallpaper: parsed.wallpaper };
+  } catch {
+    // A broken value is replaced with the default storefront below.
+  }
+  return null;
+}
+
+function writeStorefront(key: string, storefront: Storefront): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(storefront));
+    return true;
+  } catch {
+    // Usually means the browser storage is full.
+    return false;
+  }
+}
+
+/**
+ * Owner storefront: logo and wallpaper chosen by the owner.
+ * Opened and saved only by the owner app.
+ */
+export function loadOwnerStorefront(): Storefront {
+  const stored = readStorefront(OWNER_STOREFRONT_KEY);
+  if (stored) return stored;
+
+  const seed = { ...DEFAULT_STOREFRONT };
+  writeStorefront(OWNER_STOREFRONT_KEY, seed);
+  return seed;
+}
+
+/**
+ * Saves the owner storefront, then refreshes the public storefront
+ * that the customer app is allowed to read.
+ */
+export function saveOwnerStorefront(storefront: Storefront): boolean {
+  const clean: Storefront = { logo: storefront.logo ?? '', wallpaper: storefront.wallpaper ?? '' };
+  if (!writeStorefront(OWNER_STOREFRONT_KEY, clean)) return false;
+  if (!writeStorefront(PUBLIC_STOREFRONT_KEY, clean)) return false;
+  notifyStoreUpdated();
+  return true;
+}
+
+/**
+ * Public storefront: only the logo and wallpaper.
+ * This is the only storefront data the customer app loads.
+ */
+export function loadPublicStorefront(): Storefront {
+  const stored = readStorefront(PUBLIC_STOREFRONT_KEY);
+  if (stored) return stored;
+
+  const ownerStorefront = readStorefront(OWNER_STOREFRONT_KEY);
+  const value: Storefront = ownerStorefront
+    ? { logo: ownerStorefront.logo, wallpaper: ownerStorefront.wallpaper }
+    : { ...DEFAULT_STOREFRONT };
+
+  writeStorefront(PUBLIC_STOREFRONT_KEY, value);
+  return value;
 }
 
 export function loadOrders(): Order[] {

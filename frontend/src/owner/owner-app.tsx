@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { Order, Product } from '../shared/demo-data';
+import type { Order, Product, Storefront } from '../shared/demo-data';
 import {
   clearSession,
   loadOrders,
   loadOwnerCatalog,
+  loadOwnerStorefront,
   loadSession,
   saveOwnerCatalog,
+  saveOwnerStorefront,
   saveSession,
   type Session,
 } from '../shared/storage';
@@ -14,15 +16,17 @@ import { LoginPage } from './login-page';
 import { OrdersPage } from './orders-page';
 import { OverviewPage } from './overview-page';
 import { OwnerShell, type OwnerView } from './owner-shell';
+import { StorefrontPage } from './storefront-page';
 
 function getViewFromHash(): OwnerView {
   const hash = window.location.hash.replace(/^#/, '');
-  return hash === 'orders' || hash === 'catalog' ? hash : 'overview';
+  return hash === 'orders' || hash === 'catalog' || hash === 'storefront' ? hash : 'overview';
 }
 
 export function OwnerApp() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
   const [products, setProducts] = useState<Product[]>(() => loadOwnerCatalog());
+  const [storefront, setStorefront] = useState<Storefront>(() => loadOwnerStorefront());
   const [orders] = useState<Order[]>(() => loadOrders());
   const [view, setView] = useState<OwnerView>(() => getViewFromHash());
 
@@ -61,6 +65,12 @@ export function OwnerApp() {
     saveOwnerCatalog(nextProducts);
   }
 
+  function handleSaveStorefront(nextStorefront: Storefront): boolean {
+    if (!saveOwnerStorefront(nextStorefront)) return false;
+    setStorefront(nextStorefront);
+    return true;
+  }
+
   if (!session) {
     return <LoginPage onLogin={handleLogin} />;
   }
@@ -83,6 +93,9 @@ export function OwnerApp() {
       {view === 'orders' && <OrdersPage orders={orders} />}
       {view === 'catalog' && (
         <CatalogPage products={products} onSaveProduct={handleSaveProduct} />
+      )}
+      {view === 'storefront' && (
+        <StorefrontPage storefront={storefront} onSave={handleSaveStorefront} />
       )}
     </OwnerShell>
   );

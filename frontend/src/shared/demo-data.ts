@@ -30,6 +30,16 @@ export type Order = {
   total: number;
 };
 
+export type Storefront = {
+  logo: string;
+  wallpaper: string;
+};
+
+export const DEFAULT_STOREFRONT: Storefront = {
+  logo: '',
+  wallpaper: '',
+};
+
 export const CATEGORY_ORDER: Category[] = ['Shirts', 'T-shirts', 'Shoes'];
 
 export const CATEGORY_DETAILS: Record<Category, { blurb: string; image: string }> = {

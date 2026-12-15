@@ -5,18 +5,28 @@ import {
   formatMoney,
   type Category,
   type Product,
+  type Storefront,
 } from '../shared/demo-data';
 import { BrandMark } from '../shared/brand-mark';
 import { ArrowDownIcon, SparkleIcon } from '../shared/icons';
 import {
   loadPublicCatalog,
+  loadPublicStorefront,
   PUBLIC_CATALOG_KEY,
+  PUBLIC_STOREFRONT_KEY,
   STORE_UPDATED_EVENT,
 } from '../shared/storage';
 
 type Filter = 'All' | Category;
 
 const FILTERS: Filter[] = ['All', ...CATEGORY_ORDER];
+
+function wallpaperStyle(wallpaper: string): JSX.CSSProperties | undefined {
+  if (!wallpaper) return undefined;
+  return {
+    backgroundImage: `linear-gradient(rgba(247, 242, 234, 0.74), rgba(247, 242, 234, 0.74)), url("${wallpaper}")`,
+  };
+}
 
 function ProductCard({ product }: { product: Product }) {
   const soldOut = product.stock <= 0;
@@ -43,12 +53,22 @@ function ProductCard({ product }: { product: Product }) {
 
 export function CustomerApp() {
   const [products, setProducts] = useState<Product[]>(() => loadPublicCatalog());
+  const [storefront, setStorefront] = useState<Storefront>(() => loadPublicStorefront());
   const [filter, setFilter] = useState<Filter>('All');
 
   useEffect(() => {
-    const refresh = () => setProducts(loadPublicCatalog());
+    const refresh = () => {
+      setProducts(loadPublicCatalog());
+      setStorefront(loadPublicStorefront());
+    };
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === PUBLIC_CATALOG_KEY) refresh();
+      if (
+        event.key === null ||
+        event.key === PUBLIC_CATALOG_KEY ||
+        event.key === PUBLIC_STOREFRONT_KEY
+      ) {
+        refresh();
+      }
     };
 
     window.addEventListener('storage', handleStorage);
@@ -90,14 +110,17 @@ export function CustomerApp() {
   }
 
   return (
-    <div class="shop">
+    <div
+      class={`shop ${storefront.wallpaper ? 'shop--wallpaper' : ''}`}
+      style={wallpaperStyle(storefront.wallpaper)}
+    >
       <div class="shop-announcement">
         <span>The studio edit is here — considered pieces for everyday dressing.</span>
       </div>
 
       <header class="shop-header">
         <div class="shop-header__inner">
-          <BrandMark />
+          <BrandMark logo={storefront.logo} />
           <nav class="shop-nav" aria-label="Catalog categories">
             {CATEGORY_ORDER.map((category) => (
               <a
@@ -211,7 +234,7 @@ export function CustomerApp() {
       <footer class="shop-footer">
         <div class="shop-footer__inner">
           <div class="shop-footer__brand">
-            <BrandMark tone="light" />
+            <BrandMark tone="light" logo={storefront.logo} />
             <p>A considered wardrobe for every day.</p>
           </div>
           <ul class="shop-footer__categories" aria-label="Catalog categories">

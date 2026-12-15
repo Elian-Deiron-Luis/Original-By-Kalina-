@@ -6,10 +6,11 @@ import {
   GridIcon,
   HangerIcon,
   LogOutIcon,
+  SparkleIcon,
 } from '../shared/icons';
 import type { Session } from '../shared/storage';
 
-export type OwnerView = 'overview' | 'orders' | 'catalog';
+export type OwnerView = 'overview' | 'orders' | 'catalog' | 'storefront';
 
 type OwnerShellProps = {
   session: Session;
@@ -23,11 +24,13 @@ const NAV_ITEMS: { id: OwnerView; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'orders', label: 'Orders' },
   { id: 'catalog', label: 'Catalog' },
+  { id: 'storefront', label: 'Storefront' },
 ];
 
 function NavIcon({ view }: { view: OwnerView }) {
   if (view === 'orders') return <BagIcon />;
   if (view === 'catalog') return <HangerIcon />;
+  if (view === 'storefront') return <SparkleIcon />;
   return <GridIcon />;
 }
 
@@ -71,7 +74,8 @@ export function OwnerShell({ session, view, onNavigate, onSignOut, children }: O
         <div class="sidebar__note">
           <span class="sidebar__label">Owner only</span>
           <p>
-            You can edit the catalog. Customers only see published pieces in their app.
+            You can edit the catalog, photos, logo and wallpaper. Customers only see published
+            pieces in their app.
           </p>
         </div>
 

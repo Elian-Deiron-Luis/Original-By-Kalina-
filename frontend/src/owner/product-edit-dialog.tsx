@@ -7,6 +7,7 @@ import {
   type Product,
 } from '../shared/demo-data';
 import { AlertIcon, CloseIcon } from '../shared/icons';
+import { fileToResizedDataUrl } from '../shared/images';
 
 type ProductEditDialogProps = {
   product: Product;
@@ -22,7 +23,10 @@ export function ProductEditDialog({ product, onSave, onClose }: ProductEditDialo
   const [details, setDetails] = useState(product.details);
   const [image, setImage] = useState(product.image);
   const [published, setPublished] = useState(product.published);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+
+  const isPresetImage = PRODUCT_IMAGES.some((option) => option.src === image);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const priceRef = useRef<HTMLInputElement>(null);
@@ -41,6 +45,29 @@ export function ProductEditDialog({ product, onSave, onClose }: ProductEditDialo
 
   function clearError() {
     if (error) setError('');
+  }
+
+  async function handlePhotoUpload(file: File | undefined) {
+    if (!file) return;
+    clearError();
+    setUploading(true);
+    try {
+      const dataUrl = await fileToResizedDataUrl(file, {
+        maxWidth: 900,
+        maxHeight: 900,
+        mimeType: 'image/jpeg',
+        quality: 0.8,
+      });
+      setImage(dataUrl);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'We could not read that image. Try a JPG or PNG file.',
+      );
+    } finally {
+      setUploading(false);
+    }
   }
 
   function handleSubmit(event: JSX.TargetedEvent<HTMLFormElement, Event>) {
@@ -180,21 +207,45 @@ export function ProductEditDialog({ product, onSave, onClose }: ProductEditDialo
               />
             </div>
 
-            <div class="form-field">
+            <div class="form-field form-field--wide">
               <label for="edit-photo">Photo</label>
               <div class="photo-select">
                 <img src={image} alt="" />
                 <select
                   id="edit-photo"
-                  value={image}
-                  onChange={(event) => setImage(event.currentTarget.value)}
+                  value={isPresetImage ? image : '__uploaded__'}
+                  onChange={(event) => {
+                    setImage(event.currentTarget.value);
+                    clearError();
+                  }}
                 >
                   {PRODUCT_IMAGES.map((option) => (
                     <option key={option.src} value={option.src}>
                       {option.label}
                     </option>
                   ))}
+                  {!isPresetImage && <option value="__uploaded__">Uploaded photo</option>}
                 </select>
+              </div>
+              <div class="photo-upload-row">
+                <label class="button button--outline button--small media-upload">
+                  {uploading ? 'Reading photo…' : 'Upload photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label="Upload photo"
+                    disabled={uploading}
+                    onChange={(event) => {
+                      const input = event.currentTarget;
+                      const file = input.files?.[0];
+                      input.value = '';
+                      void handlePhotoUpload(file);
+                    }}
+                  />
+                </label>
+                <span class="photo-upload-hint">
+                  Choose a JPG, PNG or WebP from your computer. It is resized for the catalog.
+                </span>
               </div>
             </div>
 

@@ -2,7 +2,17 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: #f7f2ea;
+  background-color: #f7f2ea;
+}
+
+.shop--wallpaper {
+  background-attachment: fixed;
+  background-position: center;
+  background-size: cover;
+}
+
+.shop--wallpaper .shop-header {
+  background: rgba(247, 242, 234, 0.84);
 }
 
 /* ---------- Announcement + header ---------- */
@@ -476,6 +486,16 @@
   line-height: 1.6;
 }
 
+.shop-footer .brand__logo {
+  width: auto;
+  max-width: 210px;
+  height: auto;
+  max-height: 54px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 252, 247, 0.92);
+}
+
 .shop-footer__categories {
   display: flex;
   flex-wrap: wrap;
@@ -573,6 +593,12 @@
 
   .shop-header__cta {
     font-size: 0.73rem;
+  }
+
+  .shop-header .brand__logo {
+    max-width: 150px;
+    height: auto;
+    max-height: 38px;
   }
 
   .shop-hero {
