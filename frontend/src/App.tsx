@@ -10,6 +10,7 @@ import {
 } from "../../shared/types";
 import { assetUrl, fetchProducts, fetchSettings } from "./api";
 import { averageColor, wallpaperTint } from "./contrast";
+import { fillContent, parseContent, splitLines } from "../../shared/content";
 import { CartDrawer } from "./components/CartDrawer";
 import { Header } from "./components/Header";
 import { IconSearch } from "./components/Icons";
@@ -251,6 +252,12 @@ export function App() {
 
   if (!settings) return null;
 
+  const content = parseContent(settings.content_json);
+  const contentValues = { store: settings.store_name, year: String(new Date().getFullYear()) };
+  const heroImage = settings.hero_image_url
+    ? assetUrl(settings.hero_image_url)
+    : heroProduct?.image_url;
+
   const hasVideoWallpaper = wallpaperType === "video" && Boolean(wallpaperUrl);
   const hasImageWallpaper = wallpaperType === "image" && Boolean(wallpaperUrl);
   const hasWallpaper = hasVideoWallpaper || hasImageWallpaper;
@@ -292,62 +299,61 @@ export function App() {
       <main>
         <section class="hero">
           <div class="hero-copy">
-            <span class="eyebrow">{settings.store_name} · New season</span>
+            <span class="eyebrow">
+              {fillContent(content.hero_eyebrow, contentValues)}
+            </span>
             <h1>{settings.tagline || "Clothes with personality, made to be worn every day."}</h1>
-            <p class="hero-text">
-              T-shirts, shirts and shoes picked with care. Pick your size, add to your cart and send your
-              order in a few clicks.
-            </p>
+            <p class="hero-text">{content.hero_text}</p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="#catalog">
-                Shop the catalog
+                {content.hero_cta_primary}
               </a>
               <a class="btn btn-ghost" href="#contact">
-                Contact the shop
+                {content.hero_cta_secondary}
               </a>
             </div>
             <ul class="hero-points">
-              <li>Small batches</li>
-              <li>Easy ordering</li>
-              <li>
-                {settings.free_shipping_from_cents > 0
-                  ? `Free shipping from ${formatMoney(settings.free_shipping_from_cents, settings.currency_symbol)}`
-                  : "Easy delivery to your door"}
-              </li>
+              {splitLines(content.hero_points).map((point, index) => (
+                <li key={index}>{fillContent(point, contentValues)}</li>
+              ))}
             </ul>
           </div>
           <div class="hero-art" aria-hidden="true">
             <div class="hero-blob" />
-            {heroProduct ? (
+            {heroProduct || heroImage ? (
               <div class="hero-card">
                 <img
-                  src={heroProduct.image_url || "/products/tshirt-1.svg"}
+                  src={heroImage || "/products/tshirt-1.svg"}
                   alt=""
                   onError={(event) => {
                     const img = event.currentTarget as HTMLImageElement;
                     if (!img.dataset.fallback) {
                       img.dataset.fallback = "1";
-                      img.src = `/products/${heroProduct.category}-1.svg`;
+                      img.src = heroProduct
+                        ? `/products/${heroProduct.category}-1.svg`
+                        : "/products/tshirt-1.svg";
                     }
                   }}
                 />
-                <div class="hero-card-info">
-                  <span>{heroProduct.name}</span>
-                  <strong>{formatMoney(heroProduct.price_cents, settings.currency_symbol)}</strong>
-                </div>
+                {heroProduct && (
+                  <div class="hero-card-info">
+                    <span>{heroProduct.name}</span>
+                    <strong>{formatMoney(heroProduct.price_cents, settings.currency_symbol)}</strong>
+                  </div>
+                )}
               </div>
             ) : (
               <div class="hero-monogram">K</div>
             )}
-            <span class="hero-sticker">Original pieces</span>
+            <span class="hero-sticker">{content.hero_sticker}</span>
           </div>
         </section>
 
         <section class="catalog" id="catalog">
           <div class="section-head">
             <div>
-              <span class="eyebrow">The collection</span>
-              <h2>Find your next favorite piece</h2>
+              <span class="eyebrow">{content.collection_eyebrow}</span>
+              <h2>{content.collection_title}</h2>
             </div>
             <p class="section-count">
               {visibleProducts.length} {visibleProducts.length === 1 ? "piece" : "pieces"} available
@@ -384,7 +390,7 @@ export function App() {
               <input
                 type="search"
                 value={search}
-                placeholder="Search tee, linen, sneakers..."
+                placeholder={content.search_placeholder}
                 onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
               />
             </label>
@@ -428,7 +434,7 @@ export function App() {
             <p>{settings.tagline}</p>
           </div>
           <div>
-            <h4>Questions about an order?</h4>
+            <h4>{content.footer_questions}</h4>
             {settings.contact_phone && (
               <p>
                 Phone or WhatsApp: <a href={`tel:${settings.contact_phone}`}>{settings.contact_phone}</a>
@@ -439,21 +445,18 @@ export function App() {
                 Instagram: <strong>{settings.instagram}</strong>
               </p>
             )}
-            <p class="footer-note">Send your order code (OBK-...) when you write to us.</p>
+            <p class="footer-note">{content.footer_note}</p>
           </div>
           <div>
-            <h4>How to order</h4>
+            <h4>{content.footer_how_to}</h4>
             <ol class="steps">
-              <li>Pick a piece and your size.</li>
-              <li>Add it to the cart.</li>
-              <li>Fill in your name and phone.</li>
-              <li>Wait for the owner to confirm.</li>
+              {splitLines(content.footer_steps).map((step, index) => (
+                <li key={index}>{step}</li>
+              ))}
             </ol>
           </div>
         </div>
-        <div class="footer-bottom">
-          © {new Date().getFullYear()} {settings.store_name} · Catalog app
-        </div>
+        <div class="footer-bottom">{fillContent(content.footer_credit, contentValues)}</div>
       </footer>
 
       <CartDrawer

@@ -56,6 +56,8 @@ class SettingsIn(SettingsBase):
     wallpaper_type: Literal["", "image", "video"] | None = None
     wallpaper_data: str | None = Field(default=None, max_length=12_000_000)
     logo_data: str | None = Field(default=None, max_length=4_000_000)
+    content_json: str | None = Field(default=None, max_length=20_000)
+    hero_image: str | None = Field(default=None, max_length=4_000_000)
 
 
 class SettingsOut(SettingsBase):
@@ -63,6 +65,8 @@ class SettingsOut(SettingsBase):
     wallpaper_version: str = ""
     wallpaper_url: str = ""
     logo_url: str = ""
+    content_json: str = ""
+    hero_image_url: str = ""
     updated_at: str
 
 

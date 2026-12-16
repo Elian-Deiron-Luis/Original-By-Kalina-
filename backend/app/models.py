@@ -46,6 +46,9 @@ class StoreSettings(Base):
     wallpaper_version: Mapped[str] = mapped_column(String(40), default="")
     logo_data: Mapped[str] = mapped_column(Text, default="")
     logo_version: Mapped[str] = mapped_column(String(40), default="")
+    content_json: Mapped[str] = mapped_column(Text, default="")
+    hero_image: Mapped[str] = mapped_column(Text, default="")
+    hero_image_version: Mapped[str] = mapped_column(String(40), default="")
     updated_at: Mapped[str] = mapped_column(String(40), default=now_iso)
 
 
