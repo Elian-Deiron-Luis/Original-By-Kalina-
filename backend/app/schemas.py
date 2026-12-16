@@ -80,10 +80,29 @@ class OrderCreateIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     customer_name: str = Field(min_length=1, max_length=120)
-    customer_phone: str = Field(min_length=1, max_length=40)
+    customer_phone: str = Field(default="", max_length=40)
     customer_email: str = Field(default="", max_length=160)
     note: str = Field(default="", max_length=1000)
+    payment: Literal["", "card", "cash"] = ""
+    meet_at: str = Field(default="", max_length=20)
+    meet_place: str = Field(default="", max_length=120)
+    deliver_at: str = Field(default="", max_length=20)
+    merge_open: bool = False
     items: list[OrderItemIn] = Field(min_length=1)
+
+
+class CustomerOrderItemIn(BaseModel):
+    product_id: int
+    quantity: int = Field(ge=1, le=100)
+
+
+class CustomerOrderUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(min_length=3, max_length=160)
+    items: list[CustomerOrderItemIn] = Field(min_length=1)
+    meet_at: str | None = Field(default=None, max_length=20)
+    meet_place: str | None = Field(default=None, max_length=120)
 
 
 class OrderItemOut(BaseModel):
@@ -103,6 +122,10 @@ class OrderOut(BaseModel):
     customer_phone: str
     customer_email: str
     note: str
+    payment: str = ""
+    meet_at: str = ""
+    meet_place: str = ""
+    deliver_at: str = ""
     status: OrderStatus
     subtotal_cents: int
     shipping_cents: int

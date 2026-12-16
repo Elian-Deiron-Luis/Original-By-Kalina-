@@ -51,14 +51,17 @@ function hslToRgb({ h, s, l }: Hsl): Rgb {
   };
 }
 
-/** Averages the visible pixels of an image or a video frame. */
+/**
+ * Averages the visible pixels of an image or a video frame.
+ * Returns null when the source cannot be read (for example a broken file).
+ */
 export function averageColor(source: CanvasImageSource, width: number, height: number): Rgb | null {
   if (!width || !height) return null;
 
-  const canvas = document.createElement("canvas");
+  const canvas = document.createElement('canvas');
   canvas.width = SAMPLE_SIZE;
   canvas.height = SAMPLE_SIZE;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
 
   try {
@@ -89,7 +92,7 @@ export function averageColor(source: CanvasImageSource, width: number, height: n
 }
 
 /**
- * Light cream-like layers whose hue is opposite to the wallpaper.
+ * Builds light cream-like layers whose hue is opposite to the wallpaper.
  * They keep dark text readable while standing apart from the wallpaper.
  */
 export function wallpaperTint(color: Rgb): { wash: string; surface: string } {

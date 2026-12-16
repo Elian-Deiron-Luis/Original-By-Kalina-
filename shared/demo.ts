@@ -1,5 +1,6 @@
 import {
   computeShipping,
+  type CustomerOrderUpdateInput,
   type Order,
   type OrderCreateInput,
   type OrderItem,
@@ -34,15 +35,15 @@ function nowIso(): string {
 
 function defaultSettings(): StoreSettings {
   return {
-    store_name: "Original By Kalina",
-    tagline: "Clothes with personality, made to be worn every day.",
-    announcement: "Free shipping on orders over $80 · New collection is live",
-    currency_symbol: "$",
+    store_name: "Originals By Kalina",
+    tagline: "Soft pieces for slow mornings.",
+    announcement: "The studio edit is here — considered pieces for everyday dressing.",
+    currency_symbol: "RD$",
     shipping_cents: 700,
     free_shipping_from_cents: 8000,
     show_out_of_stock: true,
-    contact_phone: "+1 555 0100",
-    instagram: "@originalbykalina",
+    contact_phone: "809-495-9620",
+    instagram: "Originals By Kalina",
     updated_at: nowIso(),
   };
 }
@@ -304,15 +305,37 @@ function makeCode(): string {
   return `OBK-${code}`;
 }
 
+function laterDay(first: string | undefined, second: string | undefined): string {
+  const a = first ?? "";
+  const b = second ?? "";
+  if (!a) return b;
+  if (!b) return a;
+  return a.slice(0, 10) >= b.slice(0, 10) ? a : b;
+}
+
+function defaultDeliverAt(payment: string | undefined, meetAt: string | undefined, stamp: string): string {
+  if (payment === "cash" && meetAt) return meetAt;
+  return new Date(Date.parse(stamp) + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function demoCustomerOrders(email: string): Order[] {
+  const clean = email.trim().toLowerCase();
+  const data = loadDemo();
+  return data.orders
+    .filter((order) => order.customer_email.trim().toLowerCase() === clean)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
+    .map(cloneOrder);
+}
+
 export function demoCreateOrder(input: OrderCreateInput): Order {
   const name = input.customer_name.trim();
-  const phone = input.customer_phone.trim();
+  const phone = (input.customer_phone ?? "").trim();
   if (!name) throw new Error("Please enter your name.");
-  if (!phone) throw new Error("Please enter your phone number.");
   if (!input.items.length) throw new Error("Your cart is empty.");
 
   const data = loadDemo();
   const t = nowIso();
+  const email = (input.customer_email ?? "").trim().toLowerCase();
 
   // Group by product + size so repeated lines combine cleanly.
   const grouped = new Map<string, { product_id: number; size: string; quantity: number }>();
@@ -325,46 +348,100 @@ export function demoCreateOrder(input: OrderCreateInput): Order {
     else grouped.set(key, { product_id: raw.product_id, size: raw.size, quantity: qty });
   }
 
-  const items: OrderItem[] = [];
+  const resolved: { product: Product; size: string; quantity: number }[] = [];
   for (const line of grouped.values()) {
     const product = data.products.find((p) => p.id === line.product_id);
     if (!product || !product.active) throw new Error("One of the products is no longer available.");
     if (product.stock < line.quantity) {
       throw new Error(`Only ${product.stock} left of ${product.name}.`);
     }
-    if (product.sizes.length > 0 && !product.sizes.includes(line.size)) {
+    if (line.size && product.sizes.length > 0 && !product.sizes.includes(line.size)) {
       throw new Error(`Size ${line.size} is not available for ${product.name}.`);
     }
-    items.push({
-      id: data.nextItemId++,
-      product_id: product.id,
-      name: product.name,
-      category: product.category,
-      size: line.size,
-      unit_price_cents: product.price_cents,
-      quantity: line.quantity,
-    });
+    resolved.push({ product, size: line.size, quantity: line.quantity });
   }
+
+  // Decrement stock only after every line passed validation.
+  for (const line of resolved) {
+    line.product.stock -= line.quantity;
+  }
+
+  const open = input.merge_open && email
+    ? data.orders.find(
+        (order) =>
+          order.customer_email.trim().toLowerCase() === email && order.status === "new",
+      )
+    : undefined;
+
+  if (open) {
+    for (const line of resolved) {
+      const existing = open.items.find(
+        (item) => item.product_id === line.product.id && item.size === line.size,
+      );
+      if (existing) {
+        existing.quantity += line.quantity;
+        existing.name = line.product.name;
+        existing.unit_price_cents = line.product.price_cents;
+      } else {
+        open.items.push({
+          id: data.nextItemId++,
+          product_id: line.product.id,
+          name: line.product.name,
+          category: line.product.category,
+          size: line.size,
+          unit_price_cents: line.product.price_cents,
+          quantity: line.quantity,
+        });
+      }
+    }
+    if (name) open.customer_name = name;
+    if (!open.payment && input.payment) open.payment = input.payment;
+    open.meet_at = open.meet_at || input.meet_at || "";
+    open.meet_place = open.meet_place || input.meet_place || "";
+    open.deliver_at = laterDay(
+      open.deliver_at,
+      input.deliver_at || defaultDeliverAt(open.payment, open.meet_at, t),
+    );
+    open.updated_at = t;
+    const subtotal = open.items.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0);
+    const shipping = computeShipping(subtotal, data.settings);
+    open.subtotal_cents = subtotal;
+    open.shipping_cents = shipping;
+    open.total_cents = subtotal + shipping;
+    saveDemo(data);
+    return cloneOrder(open);
+  }
+
+  const items: OrderItem[] = resolved.map((line) => ({
+    id: data.nextItemId++,
+    product_id: line.product.id,
+    name: line.product.name,
+    category: line.product.category,
+    size: line.size,
+    unit_price_cents: line.product.price_cents,
+    quantity: line.quantity,
+  }));
 
   const subtotal = items.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0);
   const shipping = computeShipping(subtotal, data.settings);
 
-  // Decrement stock only after every line passed validation.
-  for (const item of items) {
-    const product = data.products.find((p) => p.id === item.product_id);
-    if (product) product.stock -= item.quantity;
-  }
-
   let code = makeCode();
   while (data.orders.some((o) => o.code === code)) code = makeCode();
 
+  const payment = input.payment ?? "";
+  const meetAt = payment === "cash" ? (input.meet_at ?? "") : "";
+  const meetPlace = payment === "cash" ? (input.meet_place ?? "") : "";
   const order: Order = {
     id: data.nextOrderId++,
     code,
     customer_name: name,
     customer_phone: phone,
-    customer_email: input.customer_email.trim(),
-    note: input.note.trim(),
+    customer_email: email,
+    note: (input.note ?? "").trim(),
+    payment,
+    meet_at: meetAt,
+    meet_place: meetPlace,
+    deliver_at: input.deliver_at || defaultDeliverAt(payment, meetAt, t),
     status: "new",
     subtotal_cents: subtotal,
     shipping_cents: shipping,
@@ -374,6 +451,96 @@ export function demoCreateOrder(input: OrderCreateInput): Order {
     items,
   };
   data.orders.push(order);
+  saveDemo(data);
+  return cloneOrder(order);
+}
+
+export function demoUpdateCustomerOrder(id: number, input: CustomerOrderUpdateInput): Order {
+  const data = loadDemo();
+  const order = data.orders.find((entry) => entry.id === id);
+  if (!order) throw new Error("Order not found.");
+  if (order.status !== "new") throw new Error("This order can no longer be changed.");
+  if (order.customer_email.trim().toLowerCase() !== input.email.trim().toLowerCase()) {
+    throw new Error("This order belongs to another email.");
+  }
+
+  const before = new Map<number, number>();
+  for (const item of order.items) {
+    if (item.product_id !== null) {
+      before.set(item.product_id, (before.get(item.product_id) ?? 0) + item.quantity);
+    }
+  }
+
+  const after = new Map<number, number>();
+  for (const item of input.items) {
+    if (!Number.isInteger(item.quantity) || item.quantity < 1) {
+      throw new Error("Every piece needs a whole quantity of 1 or more.");
+    }
+    after.set(item.product_id, (after.get(item.product_id) ?? 0) + item.quantity);
+  }
+  if (after.size === 0) throw new Error("Keep at least one piece in the order.");
+
+  const products = new Map<number, Product>();
+  for (const [productId, quantity] of after) {
+    const product = data.products.find((entry) => entry.id === productId);
+    if (!product) throw new Error("One of the products is no longer available.");
+    const available = product.stock + (before.get(productId) ?? 0);
+    if (quantity > available) {
+      throw new Error(`Only ${available} left of ${product.name}.`);
+    }
+    products.set(productId, product);
+  }
+
+  for (const productId of new Set([...before.keys(), ...after.keys()])) {
+    const delta = (before.get(productId) ?? 0) - (after.get(productId) ?? 0);
+    if (delta === 0) continue;
+    const product = products.get(productId) ?? data.products.find((entry) => entry.id === productId);
+    if (product) product.stock += delta;
+  }
+
+  const existingByProduct = new Map<number, OrderItem>();
+  for (const item of [...order.items]) {
+    if (
+      item.product_id !== null &&
+      after.has(item.product_id) &&
+      !existingByProduct.has(item.product_id)
+    ) {
+      existingByProduct.set(item.product_id, item);
+    } else {
+      order.items = order.items.filter((entry) => entry !== item);
+    }
+  }
+
+  for (const [productId, quantity] of after) {
+    const product = products.get(productId)!;
+    const existing = existingByProduct.get(productId);
+    if (existing) {
+      existing.name = product.name;
+      existing.category = product.category;
+      existing.unit_price_cents = product.price_cents;
+      existing.quantity = quantity;
+    } else {
+      order.items.push({
+        id: data.nextItemId++,
+        product_id: product.id,
+        name: product.name,
+        category: product.category,
+        size: "",
+        unit_price_cents: product.price_cents,
+        quantity,
+      });
+    }
+  }
+
+  const subtotal = order.items.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0);
+  const shipping = computeShipping(subtotal, data.settings);
+  order.subtotal_cents = subtotal;
+  order.shipping_cents = shipping;
+  order.total_cents = subtotal + shipping;
+  if (input.meet_at !== undefined) order.meet_at = input.meet_at;
+  if (input.meet_place !== undefined) order.meet_place = input.meet_place;
+  if (order.payment === "cash" && order.meet_at) order.deliver_at = order.meet_at;
+  order.updated_at = nowIso();
   saveDemo(data);
   return cloneOrder(order);
 }
