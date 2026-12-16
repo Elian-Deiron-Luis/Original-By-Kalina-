@@ -295,7 +295,7 @@ export function App() {
             <span class="eyebrow">{settings.store_name} · New season</span>
             <h1>{settings.tagline || "Clothes with personality, made to be worn every day."}</h1>
             <p class="hero-text">
-              T-shirts, shirts, pants and shoes picked with care. Pick your size, add to your cart and send your
+              T-shirts, shirts and shoes picked with care. Pick your size, add to your cart and send your
               order in a few clicks.
             </p>
             <div class="hero-actions">

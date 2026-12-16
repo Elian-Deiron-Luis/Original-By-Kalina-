@@ -1,9 +1,8 @@
-export type Category = "tshirt" | "shirt" | "pants" | "shoes";
+export type Category = "tshirt" | "shirt" | "shoes";
 
 export const CATEGORIES: { id: Category; label: string }[] = [
   { id: "tshirt", label: "T-Shirts" },
   { id: "shirt", label: "Shirts" },
-  { id: "pants", label: "Pants" },
   { id: "shoes", label: "Shoes" },
 ];
 

@@ -28,7 +28,7 @@ def test_health_and_public_catalog(client: TestClient) -> None:
     assert settings["currency_symbol"] == "$"
 
     products = client.get("/api/products").json()
-    assert len(products) == 8
+    assert len(products) == 6
     assert all(set(p) >= {"id", "name", "category", "sizes", "colors", "stock"} for p in products)
     # featured products come first
     assert products[0]["featured"] is True
@@ -56,7 +56,7 @@ def test_owner_login_and_protection(client: TestClient) -> None:
 
     products = client.get("/api/owner/products", headers=owner_headers())
     assert products.status_code == 200
-    assert len(products.json()) == 8
+    assert len(products.json()) == 6
 
 
 def test_owner_edits_products_and_customers_see_it(client: TestClient) -> None:
@@ -186,7 +186,7 @@ def test_free_shipping_threshold(client: TestClient) -> None:
     payload = {
         "customer_name": "Sam",
         "customer_phone": "123",
-        "items": [{"product_id": 7, "size": "38", "quantity": 1}],
+        "items": [{"product_id": 5, "size": "38", "quantity": 1}],
     }
     order = client.post("/api/orders", json=payload).json()
     assert order["subtotal_cents"] == 9500
@@ -217,10 +217,10 @@ def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
 
     # City Leather Loafers has stock 2; asking for 3 must fail without changing stock
     too_many = client.post(
-        "/api/orders", json={**base, "items": [{"product_id": 8, "size": "37", "quantity": 3}]}
+        "/api/orders", json={**base, "items": [{"product_id": 6, "size": "37", "quantity": 3}]}
     )
     assert too_many.status_code == 400
-    assert {p["id"]: p for p in client.get("/api/products").json()}[8]["stock"] == 2
+    assert {p["id"]: p for p in client.get("/api/products").json()}[6]["stock"] == 2
 
     # one valid and one invalid line must not take stock from the valid one
     mixed = client.post(
@@ -229,14 +229,14 @@ def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
             **base,
             "items": [
                 {"product_id": 1, "size": "M", "quantity": 1},
-                {"product_id": 8, "size": "37", "quantity": 2},
+                {"product_id": 6, "size": "37", "quantity": 2},
             ],
         },
     )
     assert mixed.status_code == 201
     stock = {p["id"]: p["stock"] for p in client.get("/api/products").json()}
     assert stock[1] == 23
-    assert stock[8] == 0
+    assert stock[6] == 0
 
 
 def test_product_not_found_and_validation(client: TestClient) -> None:

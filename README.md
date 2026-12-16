@@ -4,7 +4,7 @@ Clothing shop app with **two separate apps** and one shared backend:
 
 | App | Folder | Who uses it | What it does |
 | --- | --- | --- | --- |
-| **Customer catalog** | `frontend/` | Customers | Browse t-shirts, shirts, pants and shoes, filter by category, pick sizes, add to cart and send an order. Read-only: customers can never edit the shop. |
+| **Customer catalog** | `frontend/` | Customers | Browse t-shirts, shirts and shoes, filter by category, pick sizes, add to cart and send an order. Read-only: customers can never edit the shop. |
 | **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products, edit everything customers see on the storefront, and see + manage every customer order. |
 | **API** | `backend/` | Both apps | FastAPI + SQLAlchemy + Alembic. SQLite in development, Neon Postgres in production. |
 
