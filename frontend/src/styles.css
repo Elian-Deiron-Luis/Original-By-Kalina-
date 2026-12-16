@@ -41,6 +41,67 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.page {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Wallpaper behind the customer app */
+.page--wallpaper {
+  background-attachment: fixed;
+  background-position: center;
+  background-size: cover;
+}
+
+.page--wallpaper-vertical {
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+}
+
+.page--wallpaper .site-header {
+  background: var(--shop-surface, rgba(250, 246, 240, 0.92));
+}
+
+.page-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.page-wallpaper-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.page--wallpaper-vertical .page-wallpaper-video {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.page--wallpaper-video::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--shop-wash, rgba(247, 242, 234, 0.72));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-wallpaper-video {
+    display: none;
+  }
+}
+
 img {
   max-width: 100%;
   display: block;
@@ -226,6 +287,16 @@ textarea {
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
+}
+
+.brand-logo {
+  width: auto;
+  max-width: 160px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fffdf9;
+  padding: 4px 8px;
 }
 
 .brand-text {

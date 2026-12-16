@@ -34,6 +34,10 @@ def product_out(product: Product) -> ProductOut:
 
 
 def settings_out(settings: StoreSettings) -> SettingsOut:
+    wallpaper_url = ""
+    if settings.wallpaper_type and settings.wallpaper_data:
+        wallpaper_url = f"/api/wallpaper?v={settings.wallpaper_version}"
+    logo_url = f"/api/logo?v={settings.logo_version}" if settings.logo_data else ""
     return SettingsOut(
         store_name=settings.store_name,
         tagline=settings.tagline,
@@ -44,6 +48,10 @@ def settings_out(settings: StoreSettings) -> SettingsOut:
         show_out_of_stock=settings.show_out_of_stock,
         contact_phone=settings.contact_phone,
         instagram=settings.instagram,
+        wallpaper_type=settings.wallpaper_type,
+        wallpaper_version=settings.wallpaper_version,
+        wallpaper_url=wallpaper_url,
+        logo_url=logo_url,
         updated_at=settings.updated_at,
     )
 

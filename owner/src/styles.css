@@ -1602,3 +1602,59 @@ textarea {
     padding: 26px 20px;
   }
 }
+
+.wallpaper-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.wallpaper-editor__preview {
+  display: flex;
+  flex: 0 0 168px;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px dashed #d9c9b8;
+  border-radius: 14px;
+  background: #f7f2ea;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.wallpaper-editor__preview img,
+.wallpaper-editor__preview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wallpaper-editor__preview--logo img {
+  object-fit: contain;
+  padding: 8px;
+  background: #fffdf9;
+}
+
+.mini-mark--logo {
+  object-fit: contain;
+  padding: 3px;
+  background: #fffdf9;
+}
+
+.wallpaper-editor__actions {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.wallpaper-editor__actions small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}

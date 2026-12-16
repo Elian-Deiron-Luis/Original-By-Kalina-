@@ -74,7 +74,7 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 ## How to test the main flow
 
 1. Open the customer catalog and the owner studio.
-2. In the owner studio, open **Storefront** and change the store name or announcement. Save.
+2. In the owner studio, open **Storefront** and change the store name, announcement, logo or wallpaper (photo or video). Save.
 3. Go back to the customer catalog and press refresh (F5). The new text appears.
 4. In the customer catalog, choose a size, add a product to the cart, write your name and phone and place the order. Note the order code (`OBK-XXXXXX`).
 5. In the owner studio, open **Orders**. The order is there with the customer name, phone, items and total. Change the status to **Preparing** or **Delivered**.
@@ -102,6 +102,7 @@ Public (customer app):
 
 - `GET /api/products?category=&q=` — visible products (featured first)
 - `GET /api/settings` — storefront settings
+- `GET /api/wallpaper`, `GET /api/logo` — the uploaded background and logo files
 - `POST /api/orders` — place an order (validates stock and sizes, decreases stock)
 - `GET /api/health`
 
@@ -122,6 +123,8 @@ Names only are in `.env.example` files. Copy to `.env` / `.env.local` and never 
 | File | Variable | Purpose |
 | --- | --- | --- |
 | `backend/.env.example` | `DATABASE_URL` | SQLite path or Neon Postgres URL. Empty = local SQLite |
+| `backend/.env.example` | `DATABASE_URL_UNPOOLED` | Neon direct URL, used only by migrations |
+| `backend/.env.example` | `ENVIRONMENT` | `production` switches the app to Neon |
 | `backend/.env.example` | `OWNER_PASSWORD` | Owner passcode. Local default `kalina-demo` |
 | `backend/.env.example` | `FRONTEND_ORIGINS` | Extra allowed CORS origins, comma separated |
 | `frontend/.env.example` | `VITE_API_URL` | Backend URL (dev default `http://localhost:8000`) |

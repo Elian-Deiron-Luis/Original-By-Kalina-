@@ -50,6 +50,17 @@ export interface StoreSettings {
   show_out_of_stock: boolean;
   contact_phone: string;
   instagram: string;
+  /** Wallpaper shown behind the customer app: "" | "image" | "video". */
+  wallpaper_type?: "" | "image" | "video";
+  wallpaper_version?: string;
+  /** Ready-to-use URL (API path, data URL in demo mode, or full URL). */
+  wallpaper_url?: string;
+  /** Only used when the owner saves a new wallpaper. */
+  wallpaper_data?: string;
+  /** Shop logo shown in the customer header. */
+  logo_url?: string;
+  /** Only used when the owner saves a new logo. */
+  logo_data?: string;
   updated_at: string;
 }
 

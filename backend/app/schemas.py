@@ -37,7 +37,7 @@ class ProductOut(BaseModel):
     updated_at: str
 
 
-class SettingsIn(BaseModel):
+class SettingsBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     store_name: str = Field(min_length=1, max_length=120)
@@ -51,7 +51,18 @@ class SettingsIn(BaseModel):
     instagram: str = Field(default="", max_length=120)
 
 
-class SettingsOut(SettingsIn):
+class SettingsIn(SettingsBase):
+    # None keeps the current wallpaper or logo. "" removes it.
+    wallpaper_type: Literal["", "image", "video"] | None = None
+    wallpaper_data: str | None = Field(default=None, max_length=12_000_000)
+    logo_data: str | None = Field(default=None, max_length=4_000_000)
+
+
+class SettingsOut(SettingsBase):
+    wallpaper_type: str = ""
+    wallpaper_version: str = ""
+    wallpaper_url: str = ""
+    logo_url: str = ""
     updated_at: str
 
 
