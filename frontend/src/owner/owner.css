@@ -1592,6 +1592,22 @@
   line-height: 1.5;
 }
 
+.order-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.order-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .order-card__side {
   display: flex;
   flex: 0 0 auto;

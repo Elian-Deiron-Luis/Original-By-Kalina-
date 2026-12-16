@@ -3,6 +3,7 @@ import {
   DEFAULT_STOREFRONT,
   DEMO_ACCOUNT,
   DEMO_PRODUCTS,
+  nextOrderId,
   type Category,
   type CustomerCopy,
   type Order,
@@ -18,6 +19,7 @@ export const OWNER_STOREFRONT_KEY = 'original-by-kalina:owner-storefront';
 export const PUBLIC_STOREFRONT_KEY = 'original-by-kalina:public-storefront';
 export const ORDERS_STORAGE_KEY = 'original-by-kalina:orders';
 export const ORDERS_VERSION_KEY = 'original-by-kalina:orders-version';
+export const CUSTOMER_ACCOUNT_KEY = 'original-by-kalina:customer-account';
 export const STORE_UPDATED_EVENT = 'original-by-kalina:store-updated';
 
 export type Session = {
@@ -338,7 +340,96 @@ export function loadOrders(): Order[] {
 export function saveOrders(orders: Order[]): void {
   try {
     localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+    notifyStoreUpdated();
   } catch {
     // The in-memory orders are enough for this visit.
   }
+}
+
+export function loadCustomerAccount(): string {
+  try {
+    const raw = localStorage.getItem(CUSTOMER_ACCOUNT_KEY);
+    if (!raw) return '';
+    const parsed: unknown = JSON.parse(raw);
+    if (isRecord(parsed) && typeof parsed.email === 'string') return parsed.email;
+  } catch {
+    // No saved account.
+  }
+  return '';
+}
+
+export function saveCustomerAccount(email: string): void {
+  try {
+    localStorage.setItem(
+      CUSTOMER_ACCOUNT_KEY,
+      JSON.stringify({ email, signedInAt: new Date().toISOString() }),
+    );
+  } catch {
+    // The app still works for this visit.
+  }
+}
+
+export function clearCustomerAccount(): void {
+  try {
+    localStorage.removeItem(CUSTOMER_ACCOUNT_KEY);
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
+}
+
+export type CustomerOrderInput = {
+  productId: string;
+  quantity: number;
+  payment: 'card' | 'cash';
+  email: string;
+  meetDate?: string;
+  meetPlace?: string;
+};
+
+/**
+ * Places an order from the customer app: lowers the owner stock,
+ * saves the order and returns it. Returns null when there is not enough stock.
+ */
+export function placeCustomerOrder(input: CustomerOrderInput): Order | null {
+  if (!Number.isInteger(input.quantity) || input.quantity < 1) return null;
+
+  const catalog = loadOwnerCatalog();
+  const product = catalog.find((item) => item.id === input.productId);
+  if (!product || product.stock < input.quantity) return null;
+
+  const placedAt = new Date();
+  const orders = loadOrders();
+  const deliverAt =
+    input.payment === 'cash' && input.meetDate
+      ? input.meetDate
+      : new Date(placedAt.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  const order: Order = {
+    id: nextOrderId(orders),
+    customerName: input.email.split('@')[0] || 'Online customer',
+    customerEmail: input.email,
+    placedAt: placedAt.toISOString(),
+    status: 'new',
+    payment: input.payment,
+    meetAt: input.payment === 'cash' ? input.meetDate : undefined,
+    meetPlace: input.payment === 'cash' ? input.meetPlace : undefined,
+    deliverAt,
+    items: [
+      {
+        productId: product.id,
+        name: product.name,
+        quantity: input.quantity,
+        unitPrice: product.price,
+      },
+    ],
+    total: product.price * input.quantity,
+  };
+
+  saveOwnerCatalog(
+    catalog.map((item) =>
+      item.id === product.id ? { ...item, stock: item.stock - input.quantity } : item,
+    ),
+  );
+  saveOrders([order, ...orders]);
+  return order;
 }

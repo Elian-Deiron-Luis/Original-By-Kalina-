@@ -2,7 +2,7 @@
 
 A shop app for shirts, t-shirts, and shoes. This version is **frontend-only** and has two apps:
 
-- **Customer catalog** at `/` — public and read-only. Customers can browse pieces and filter by category. There is no login and no edit button.
+- **Customer catalog** at `/` — customers sign in with their Gmail, email or Apple account address, then browse pieces, filter by category, order a piece and follow their orders. There is no edit button.
 - **Owner studio** at `/owner/` — protected by the demo login. The owner can see orders, add, edit or delete pieces and their photos, edit the words and photos on the customer page, upload a customer logo, and set the customer wallpaper as a photo or a short video.
 
 Both apps run on one Vite server and share browser `localStorage`, so changes in the owner app appear in an open customer tab right away.
@@ -37,20 +37,22 @@ This is demo data only. There is no real account and nothing is sent to a server
 8. In **Storefront** you can also change the **Customer photos** (the first two are the hero photos, extra ones show in a row below) and edit every line of **Customer words** that customers read. Check the live preview, then click **Save changes**.
 9. Use the sign-out button to leave the owner app.
 
-### Customer checkout (demo)
+### Customer app
 
-1. In the customer app, click any piece's photo.
-2. Choose how many you want, pick **Card** or **Cash** and read the total, then click **Continue**.
+1. Open the customer app. Enter the email of your Gmail, iCloud (Apple) or any other account and click **Continue**. No password is needed in this demo.
+2. Click any piece's photo. Choose how many you want, pick **Card** or **Cash** and read the total, then click **Continue**.
 3. If you chose **Cash**, pick the day and the place to meet. If you chose **Card**, you see the BHD account details (account `12096370019`, Stanislav Kalina, `402-2232873-0`).
+4. The order is saved: it appears in **My orders** in the customer app and in the owner app's Orders page. Stock goes down.
+5. When the delivery day is 0–2 days away, a reminder bar appears at the top and the order is marked **Arriving soon** in **My orders**.
 
-This checkout is a demo: nothing is charged or sent, and it does not create an owner order yet. Orders start empty; the owner creates them in the owner app.
+The checkout is a demo: no real payment is taken online.
 
 Uploaded images are resized in the browser before they are saved, so they fit in `localStorage`. A wallpaper video is saved in the browser's `IndexedDB` instead (a large file would not fit in `localStorage`). Clear the site data to return to the default logo and cream wallpaper.
 
 ## Who can do what
 
-- **Customer app:** loads only the published catalog plus the public logo, wallpaper, photos and words. It has no login, no order data, and no edit controls.
-- **Owner app:** requires sign-in. Orders and editing controls live only in this app.
+- **Customer app:** requires an email sign-in. It loads the published catalog plus the public logo, wallpaper, photos and words, and it can place orders and show your own orders. It has no edit controls.
+- **Owner app:** requires sign-in. Orders and editing controls live only in this app. Customer orders appear there too.
 - **Demo limit:** because this version has no backend, all data lives in the browser. A technical customer could still inspect or change browser data. Real login, real permissions, and saved orders need the FastAPI backend and database in a later step.
 
 ## Test and build
@@ -80,11 +82,12 @@ npm run build
 Saved in browser `localStorage`:
 
 - `original-by-kalina:session` — owner sign-in
+- `original-by-kalina:customer-account` — customer email sign-in
 - `original-by-kalina:owner-catalog` — all pieces, including hidden drafts
 - `original-by-kalina:public-catalog` — published pieces only (read by the customer app)
 - `original-by-kalina:owner-storefront` — logo, wallpaper, hero photos and words saved by the owner
 - `original-by-kalina:public-storefront` — the same customer-facing choices (read by the customer app)
-- `original-by-kalina:orders` — demo orders (read by the owner app)
+- `original-by-kalina:orders` — orders placed by the customer or the owner
 
 The wallpaper video itself is saved in `IndexedDB` under the database `original-by-kalina-media`.
 

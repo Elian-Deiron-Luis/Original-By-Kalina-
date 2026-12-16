@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import {
   getOrderCounts,
+  nextOrderId,
   sortOrdersNewestFirst,
   type Order,
   type OrderStatus,
@@ -23,14 +24,6 @@ const SUMMARY_ITEMS: { status: OrderStatus; label: string; hint: string }[] = [
   { status: 'shipped', label: 'Shipped', hint: 'On the way' },
   { status: 'delivered', label: 'Delivered', hint: 'Complete' },
 ];
-
-function nextOrderId(orders: Order[]): string {
-  const highest = orders.reduce((top, order) => {
-    const match = /^OBK-(\d+)$/.exec(order.id);
-    return match ? Math.max(top, Number(match[1])) : top;
-  }, 1048);
-  return `OBK-${highest + 1}`;
-}
 
 export function OrdersPage({
   orders,

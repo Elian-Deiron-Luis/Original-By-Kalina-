@@ -2,23 +2,30 @@ import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   CATEGORY_ORDER,
+  ORDER_STATUS_LABELS,
   formatMoney,
+  formatOrderDate,
+  sortOrdersNewestFirst,
   type Category,
+  type Order,
   type Product,
   type Storefront,
 } from '../shared/demo-data';
 import { BrandMark } from '../shared/brand-mark';
-import { ArrowDownIcon, SparkleIcon } from '../shared/icons';
+import { ArrowDownIcon, BellIcon, SparkleIcon } from '../shared/icons';
 import {
+  loadOrders,
   loadPublicCatalog,
   loadPublicStorefront,
+  ORDERS_STORAGE_KEY,
+  placeCustomerOrder,
   PUBLIC_CATALOG_KEY,
   PUBLIC_STOREFRONT_KEY,
   STORE_UPDATED_EVENT,
 } from '../shared/storage';
 import { loadWallpaperVideo } from '../shared/video-store';
 import { averageColor, wallpaperTint, type Rgb } from '../shared/contrast';
-import { PurchaseDialog } from './purchase-dialog';
+import { PurchaseDialog, type PlaceOrderInput } from './purchase-dialog';
 
 type Filter = 'All' | Category;
 
@@ -28,6 +35,33 @@ const FILTERS: Filter[] = ['All', ...CATEGORY_ORDER];
 const DEFAULT_WASH = 'rgba(247, 242, 234, 0.74)';
 const DEFAULT_HERO_MAIN = '/images/folded-shirts.jpg';
 const DEFAULT_HERO_SMALL = '/images/atelier-rack.jpg';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+function dayDifference(value: string): number {
+  const day = startOfDay(new Date(`${value.slice(0, 10)}T12:00:00`));
+  return Math.round((day - startOfDay(new Date())) / DAY_MS);
+}
+
+function deliveryLabel(value: string): string {
+  const diff = dayDifference(value);
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'tomorrow';
+  if (diff > 1) return `in ${diff} days`;
+  if (diff === -1) return 'yesterday';
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+    new Date(`${value.slice(0, 10)}T12:00:00`),
+  );
+}
+
+function isDeliverySoon(value: string | undefined): boolean {
+  if (!value) return false;
+  const diff = dayDifference(value);
+  return diff >= 0 && diff <= 2;
+}
 
 function tintFrom(color: Rgb | null): WallpaperTint | null {
   return color ? wallpaperTint(color) : null;
@@ -81,9 +115,10 @@ function ProductCard({
   );
 }
 
-export function CustomerApp() {
+export function CustomerApp({ email = '' }: { email?: string }) {
   const [products, setProducts] = useState<Product[]>(() => loadPublicCatalog());
   const [storefront, setStorefront] = useState<Storefront>(() => loadPublicStorefront());
+  const [orders, setOrders] = useState<Order[]>(() => loadOrders());
   const [videoUrl, setVideoUrl] = useState('');
   const [videoPortrait, setVideoPortrait] = useState(false);
   const [imagePortrait, setImagePortrait] = useState(false);
@@ -95,12 +130,14 @@ export function CustomerApp() {
     const refresh = () => {
       setProducts(loadPublicCatalog());
       setStorefront(loadPublicStorefront());
+      setOrders(loadOrders());
     };
     const handleStorage = (event: StorageEvent) => {
       if (
         event.key === null ||
         event.key === PUBLIC_CATALOG_KEY ||
-        event.key === PUBLIC_STOREFRONT_KEY
+        event.key === PUBLIC_STOREFRONT_KEY ||
+        event.key === ORDERS_STORAGE_KEY
       ) {
         refresh();
       }
@@ -223,6 +260,34 @@ export function CustomerApp() {
   const heroGallery = heroImages.slice(2);
   const heroNote = copy.heroNote.replace('{count}', String(visibleProducts.length));
 
+  const myOrders = useMemo(
+    () =>
+      email
+        ? sortOrdersNewestFirst(orders.filter((order) => order.customerEmail === email))
+        : [],
+    [orders, email],
+  );
+  const soonOrders = myOrders.filter((order) => isDeliverySoon(order.deliverAt));
+
+  function handlePlaceOrder(input: PlaceOrderInput): Order | null {
+    if (!purchaseProduct) return null;
+    const order = placeCustomerOrder({
+      productId: purchaseProduct.id,
+      quantity: input.quantity,
+      payment: input.payment,
+      email: email || 'guest@originalbykalina.demo',
+      meetDate: input.payment === 'cash' ? input.meetDate : undefined,
+      meetPlace: input.payment === 'cash' ? input.meetPlace : undefined,
+    });
+    if (order) {
+      setOrders((current) =>
+        current.some((item) => item.id === order.id) ? current : [order, ...current],
+      );
+      setProducts(loadPublicCatalog());
+    }
+    return order;
+  }
+
   return (
     <div
       class={`shop ${
@@ -255,6 +320,17 @@ export function CustomerApp() {
       <div class="shop-announcement">
         <span>{copy.announcement}</span>
       </div>
+
+      {soonOrders.length > 0 && (
+        <div class="shop-reminder" role="status">
+          <BellIcon />
+          <span>
+            {soonOrders.length === 1
+              ? `Order ${soonOrders[0].id} arrives ${deliveryLabel(soonOrders[0].deliverAt!)}.`
+              : `${soonOrders.length} orders arrive soon. Check My orders below.`}
+          </span>
+        </div>
+      )}
 
       <header class="shop-header">
         <div class="shop-header__inner">
@@ -379,6 +455,62 @@ export function CustomerApp() {
             </div>
           )}
         </section>
+
+        {email && (
+          <section class="shop-orders" aria-labelledby="shop-orders-title">
+            <div class="shop-section-head">
+              <div>
+                <p class="eyebrow">Your account · {email}</p>
+                <h2 id="shop-orders-title">My orders</h2>
+              </div>
+              <p class="shop-section-head__note">
+                Your orders also show up in the owner studio.
+              </p>
+            </div>
+
+            {myOrders.length === 0 ? (
+              <p class="shop-orders__empty">
+                No orders yet. Click a piece above to order it.
+              </p>
+            ) : (
+              <ul class="shop-orders__list">
+                {myOrders.map((order) => {
+                  const soon = isDeliverySoon(order.deliverAt);
+                  return (
+                    <li
+                      class={`customer-order ${soon ? 'customer-order--soon' : ''}`}
+                      key={order.id}
+                    >
+                      <div class="customer-order__top">
+                        <span class="customer-order__id">{order.id}</span>
+                        <span class="customer-order__status">
+                          {ORDER_STATUS_LABELS[order.status]}
+                        </span>
+                        {soon && (
+                          <span class="customer-order__soon">
+                            <BellIcon />
+                            Arriving {deliveryLabel(order.deliverAt!)}
+                          </span>
+                        )}
+                      </div>
+                      <p class="customer-order__items">
+                        {order.items.map((item) => `${item.name} × ${item.quantity}`).join(' · ')}
+                      </p>
+                      <div class="customer-order__foot">
+                        <span>
+                          {order.deliverAt
+                            ? `Delivery: ${deliveryLabel(order.deliverAt)}`
+                            : `Ordered ${formatOrderDate(order.placedAt)}`}
+                        </span>
+                        <strong>{formatMoney(order.total)}</strong>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
       </main>
 
       <footer class="shop-footer">
@@ -405,7 +537,11 @@ export function CustomerApp() {
       </footer>
 
       {purchaseProduct && (
-        <PurchaseDialog product={purchaseProduct} onClose={() => setPurchaseProduct(null)} />
+        <PurchaseDialog
+          product={purchaseProduct}
+          onPlaceOrder={handlePlaceOrder}
+          onClose={() => setPurchaseProduct(null)}
+        />
       )}
     </div>
   );

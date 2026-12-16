@@ -28,7 +28,20 @@ export type Order = {
   status: OrderStatus;
   items: OrderLine[];
   total: number;
+  customerEmail?: string;
+  payment?: 'card' | 'cash';
+  meetAt?: string;
+  meetPlace?: string;
+  deliverAt?: string;
 };
+
+export function nextOrderId(orders: Order[]): string {
+  const highest = orders.reduce((top, order) => {
+    const match = /^OBK-(\d+)$/.exec(order.id);
+    return match ? Math.max(top, Number(match[1])) : top;
+  }, 1048);
+  return `OBK-${highest + 1}`;
+}
 
 export type CustomerCopy = {
   announcement: string;

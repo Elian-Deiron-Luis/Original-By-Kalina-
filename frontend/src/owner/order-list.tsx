@@ -14,6 +14,16 @@ type OrderListProps = {
   onDelete?: (order: Order) => void;
 };
 
+function formatDay(value: string): string {
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+}
+
 export function OrderList({ orders, onEdit, onDelete }: OrderListProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
@@ -36,6 +46,19 @@ export function OrderList({ orders, onEdit, onDelete }: OrderListProps) {
               <p class="order-items">
                 {order.items.map((item) => `${item.name} × ${item.quantity}`).join(' · ')}
               </p>
+              {(order.customerEmail || order.payment || order.meetAt) && (
+                <p class="order-meta">
+                  {order.customerEmail && <span>{order.customerEmail}</span>}
+                  {order.payment === 'cash' && (
+                    <span>
+                      Cash
+                      {order.meetAt ? ` · meet ${formatDay(order.meetAt)}` : ''}
+                      {order.meetPlace ? ` at ${order.meetPlace}` : ''}
+                    </span>
+                  )}
+                  {order.payment === 'card' && <span>Card · BHD transfer</span>}
+                </p>
+              )}
             </div>
 
             <div class="order-card__side">

@@ -6,6 +6,8 @@ import {
   loadOwnerCatalog,
   loadOwnerStorefront,
   loadSession,
+  ORDERS_STORAGE_KEY,
+  OWNER_CATALOG_KEY,
   saveOrders,
   saveOwnerCatalog,
   saveOwnerStorefront,
@@ -35,6 +37,20 @@ export function OwnerApp() {
     const handleHashChange = () => setView(getViewFromHash());
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  useEffect(() => {
+    // The customer app can place an order (and change stock) in another tab.
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === ORDERS_STORAGE_KEY) {
+        setOrders(loadOrders());
+      }
+      if (event.key === null || event.key === OWNER_CATALOG_KEY) {
+        setProducts(loadOwnerCatalog());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   function navigate(nextView: OwnerView) {

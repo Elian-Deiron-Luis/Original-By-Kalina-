@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { formatMoney, type Product } from '../shared/demo-data';
+import { formatMoney, type Order, type Product } from '../shared/demo-data';
 import { ArrowRightIcon, CheckIcon, CloseIcon } from '../shared/icons';
+
+export type PlaceOrderInput = {
+  quantity: number;
+  payment: 'card' | 'cash';
+  meetDate: string;
+  meetPlace: string;
+};
 
 type PurchaseDialogProps = {
   product: Product;
+  onPlaceOrder: (input: PlaceOrderInput) => Order | null;
   onClose: () => void;
 };
 
@@ -27,8 +35,9 @@ function prettyDate(value: string): string {
   }).format(date);
 }
 
-export function PurchaseDialog({ product, onClose }: PurchaseDialogProps) {
+export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialogProps) {
   const [step, setStep] = useState<Step>('details');
+  const [placed, setPlaced] = useState<Order | null>(null);
   const [quantity, setQuantity] = useState('1');
   const [payment, setPayment] = useState<Payment>('card');
   const [meetDate, setMeetDate] = useState('');
@@ -69,6 +78,22 @@ export function PurchaseDialog({ product, onClose }: PurchaseDialogProps) {
     setStep(payment);
   }
 
+  function finishOrder() {
+    const order = onPlaceOrder({
+      quantity: validQuantity,
+      payment,
+      meetDate: payment === 'cash' ? meetDate : '',
+      meetPlace: payment === 'cash' ? meetPlace.trim() : '',
+    });
+    if (!order) {
+      setError('Sorry, this piece just sold out. Close this window and pick another.');
+      return;
+    }
+    setError('');
+    setPlaced(order);
+    setStep('done');
+  }
+
   function handleCashConfirm() {
     if (!meetDate) {
       setError('Pick the day you want to meet.');
@@ -78,8 +103,7 @@ export function PurchaseDialog({ product, onClose }: PurchaseDialogProps) {
       setError('Write where you want to meet.');
       return;
     }
-    setError('');
-    setStep('done');
+    finishOrder();
   }
 
   return (
@@ -297,7 +321,7 @@ export function PurchaseDialog({ product, onClose }: PurchaseDialogProps) {
                   Confirm
                 </button>
               ) : (
-                <button type="button" class="button button--primary" onClick={() => setStep('done')}>
+                <button type="button" class="button button--primary" onClick={finishOrder}>
                   I understand
                 </button>
               )}
@@ -311,11 +335,14 @@ export function PurchaseDialog({ product, onClose }: PurchaseDialogProps) {
               <CheckIcon />
             </span>
             <p>
+              {placed ? `Order ${placed.id}: ` : ''}
               {payment === 'cash'
                 ? `You chose ${validQuantity} × ${product.name} for ${formatMoney(total)}, to pay in cash on ${prettyDate(meetDate)} at ${meetPlace.trim()}.`
                 : `You chose ${validQuantity} × ${product.name} for ${formatMoney(total)}, to pay by card to the BHD account.`}
             </p>
-            <p class="purchase-demo-note">Demo checkout · no payment was taken.</p>
+            <p class="purchase-demo-note">
+              The order is saved for the owner. No payment was taken online.
+            </p>
             <button type="button" class="button button--primary" onClick={onClose}>
               Back to the catalog
             </button>
