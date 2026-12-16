@@ -106,6 +106,24 @@ export function OrdersPanel({ ownerKey, orders, currencySymbol, onRefresh }: Ord
                   {order.customer_email && (
                     <a href={`mailto:${order.customer_email}`}>{order.customer_email}</a>
                   )}
+                  {order.payment && (
+                    <p class="order-note">
+                      <span class="eyebrow">Payment</span>
+                      {order.payment === "cash" ? "Cash in person" : "Card · BHD bank transfer"}
+                    </p>
+                  )}
+                  {(order.meet_at || order.meet_place) && (
+                    <p class="order-note">
+                      <span class="eyebrow">Meet</span>
+                      {[order.meet_at, order.meet_place].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                  {order.deliver_at && (
+                    <p class="order-note">
+                      <span class="eyebrow">Deliver</span>
+                      {order.deliver_at}
+                    </p>
+                  )}
                   {order.note && (
                     <p class="order-note">
                       <span class="eyebrow">Note</span>

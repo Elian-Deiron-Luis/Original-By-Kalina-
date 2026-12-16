@@ -1,11 +1,19 @@
 import * as demo from "../../shared/demo";
-import type { Order, OrderCreateInput, Product, StoreSettings } from "../../shared/types";
+import type {
+  CustomerOrderUpdateInput,
+  Order,
+  OrderCreateInput,
+  Product,
+  StoreSettings,
+} from "../../shared/types";
 
 const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000").replace(/\/$/, "");
 
 /** Turns a backend path into a full URL. Data URLs and full URLs stay as they are. */
 export function assetUrl(path: string): string {
   if (!path || path.startsWith("data:") || path.startsWith("http")) return path;
+  // In demo mode images come from the frontend's own public folder.
+  if (IS_DEMO) return path;
   return `${API_URL}${path}`;
 }
 
@@ -60,4 +68,20 @@ export async function fetchProducts(): Promise<Product[]> {
 export async function placeOrder(input: OrderCreateInput): Promise<Order> {
   if (IS_DEMO) return demo.demoCreateOrder(input);
   return request<Order>("/api/orders", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchCustomerOrders(email: string): Promise<Order[]> {
+  if (IS_DEMO) return demo.demoCustomerOrders(email);
+  return request<Order[]>(`/api/orders?email=${encodeURIComponent(email)}`);
+}
+
+export async function updateCustomerOrderApi(
+  id: number,
+  input: CustomerOrderUpdateInput,
+): Promise<Order> {
+  if (IS_DEMO) return demo.demoUpdateCustomerOrder(id, input);
+  return request<Order>(`/api/orders/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }

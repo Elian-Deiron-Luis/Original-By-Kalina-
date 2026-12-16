@@ -81,6 +81,10 @@ def order_out(order: Order) -> OrderOut:
         customer_phone=order.customer_phone,
         customer_email=order.customer_email,
         note=order.note,
+        payment=order.payment,
+        meet_at=order.meet_at,
+        meet_place=order.meet_place,
+        deliver_at=order.deliver_at,
         status=order.status,  # type: ignore[arg-type]
         subtotal_cents=order.subtotal_cents,
         shipping_cents=order.shipping_cents,

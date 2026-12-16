@@ -101,6 +101,10 @@ export interface Order {
   customer_phone: string;
   customer_email: string;
   note: string;
+  payment?: "" | "card" | "cash";
+  meet_at?: string;
+  meet_place?: string;
+  deliver_at?: string;
   status: OrderStatus;
   subtotal_cents: number;
   shipping_cents: number;
@@ -121,7 +125,19 @@ export interface OrderCreateInput {
   customer_phone: string;
   customer_email: string;
   note: string;
+  payment?: "" | "card" | "cash";
+  meet_at?: string;
+  meet_place?: string;
+  deliver_at?: string;
+  merge_open?: boolean;
   items: OrderCreateItem[];
+}
+
+export interface CustomerOrderUpdateInput {
+  email: string;
+  items: { product_id: number; quantity: number }[];
+  meet_at?: string;
+  meet_place?: string;
 }
 
 export interface CartLine {
