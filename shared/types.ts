@@ -60,6 +60,11 @@ export interface StoreSettings {
   logo_url?: string;
   /** Only used when the owner saves a new logo. */
   logo_data?: string;
+  /** JSON with every editable customer word (see shared/content.ts). */
+  content_json?: string;
+  /** Big photo on the customer hero, instead of the first product photo. */
+  hero_image_url?: string;
+  hero_image?: string;
   updated_at: string;
 }
 
