@@ -139,13 +139,40 @@ uv run alembic upgrade head
 
 `0001_initial` creates `products`, `store_settings`, `orders` and `order_items`. On startup the app also calls `create_all` and seeds demo data if the tables are empty, which makes local development easy.
 
-## Production notes (Neon + Vercel)
+## Shortcuts (Make)
 
-1. Create a Neon project and set `DATABASE_URL` (the backend accepts `postgres://` and switches to the `psycopg` driver automatically).
-2. Run `uv run alembic upgrade head` against the Neon database.
-3. Set `OWNER_PASSWORD` to a strong secret only in Vercel's environment variables.
-4. Deploy the two frontends with `VITE_API_URL` set to the backend URL (production build with `VITE_API_URL` uses the real API, not demo mode).
-5. Never commit `.env`, passwords, keys or tokens.
+```powershell
+make demo             # browser-only demo (both frontends, no backend)
+make dev              # FastAPI on SQLite
+make build            # build both frontends
+make test             # backend tests
+make migrate-prod     # Neon: create/update the tables (direct connection)
+make seed-credentials # Neon: the single owner login, no demo data
+make backend-prod     # Neon: run the API in production mode
+```
+
+`make` is optional: every target is a short command you can copy from the `Makefile`.
+
+## Production database (Neon)
+
+`ENVIRONMENT=production` switches the app to Neon Postgres. Development stays on SQLite and the demo stays browser-only.
+
+1. Sign in once with the Neon CLI: `neon login` (or set `NEON_API_KEY` in the environment).
+2. Create or link a Neon project (for example `OriginalByKalina.com`) and copy its connection strings.
+3. Create `backend/.env.production` (never commit it):
+
+   ```text
+   ENVIRONMENT=production
+   DATABASE_URL=<pooled connection string>
+   DATABASE_URL_UNPOOLED=<direct connection string>
+   OWNER_PASSWORD=<a private passcode>
+   ```
+
+4. `make migrate-prod` creates the tables. Migrations use the direct `DATABASE_URL_UNPOOLED`.
+5. `make seed-credentials` creates the single owner login. No demo products or orders are copied.
+6. `make backend-prod` runs the API against Neon. The app connects with the pooled `DATABASE_URL`.
+
+Set `OWNER_PASSWORD` to a strong secret in production. Deploy the two frontends with `VITE_API_URL` set to the backend URL. Never commit `.env`, passwords, keys or tokens.
 
 ## Project structure
 

@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .config import EXTRA_ORIGINS
+from .config import EXTRA_ORIGINS, IS_PRODUCTION
 from .database import Base, SessionLocal, engine
 from .routes_owner import router as owner_router
 from .routes_public import router as public_router
@@ -13,9 +13,11 @@ from .seed import seed_if_empty
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    Base.metadata.create_all(bind=engine)
-    with SessionLocal() as db:
-        seed_if_empty(db)
+    # Production tables come from Alembic, and production never gets demo data.
+    if not IS_PRODUCTION:
+        Base.metadata.create_all(bind=engine)
+        with SessionLocal() as db:
+            seed_if_empty(db)
     yield
 
 
