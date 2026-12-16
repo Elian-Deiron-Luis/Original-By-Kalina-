@@ -1,18 +1,13 @@
-# Environment files (secrets)
+# Environment files (keep the example file)
 .env
 .env.*
 !.env.example
 
-# Dependencies and builds
+# Dependencies and build output
 node_modules/
 dist/
 .venv/
 
-# Local databases and Neon
+# Local data and Neon
 *.db
 .neon
-
-# Python caches
-__pycache__/
-*.pyc
-.pytest_cache/

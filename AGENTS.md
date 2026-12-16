@@ -1,6 +1,6 @@
 # Original By Kalina
 
-An app for shop that sells clothes. It keeps track of shirt,t-shirts, and shoes.
+An app for a shop about a selling clothes. It keeps track of shirts, t-shirts, and shoes.
 
 ## Stack
 - Frontend: Preact + TypeScript + Vite in frontend/

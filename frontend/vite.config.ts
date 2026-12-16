@@ -1,12 +1,25 @@
-import { defineConfig } from "vite";
-import preact from "@preact/preset-vite";
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+import preact from '@preact/preset-vite';
 
-// base "./" lets the built app be served from / or from /owner/ (demo server).
 export default defineConfig({
   plugins: [preact()],
-  base: "./",
+  build: {
+    rollupOptions: {
+      input: {
+        customer: fileURLToPath(new URL('./index.html', import.meta.url)),
+        owner: fileURLToPath(new URL('./owner/index.html', import.meta.url)),
+      },
+    },
+  },
   server: {
     port: 5173,
-    fs: { allow: [".."] },
+    strictPort: true,
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+    css: false,
+    restoreMocks: true,
   },
 });
