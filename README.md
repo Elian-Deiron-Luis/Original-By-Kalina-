@@ -181,6 +181,24 @@ make backend-prod     # Neon: run the API in production mode
 
 Set `OWNER_PASSWORD` to a strong secret in production. Deploy the two frontends with `VITE_API_URL` set to the backend URL. Never commit `.env`, passwords, keys or tokens.
 
+## Live deployment (Vercel)
+
+The apps run as three separate Vercel projects from the same GitHub repo, each with its own Root Directory:
+
+| App | URL | Root Directory |
+| --- | --- | --- |
+| Customer catalog | https://original-by-kalina-customers.vercel.app | `frontend` |
+| Owner studio | https://original-by-kalina.vercel.app | `owner` |
+| Backend API | https://backend-phi-sable-40.vercel.app | `backend` |
+
+Environment variables (names only, set in the Vercel dashboard):
+
+- Backend: `ENVIRONMENT`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `OWNER_PASSWORD`
+- Customer: `VITE_API_URL`
+- Owner: `VITE_API_URL`, `VITE_CATALOG_URL`
+
+The customer and owner apps are rebuilt from a branch only if their root directory changes. Pushing to `main` deploys all three.
+
 ## Project structure
 
 ```
