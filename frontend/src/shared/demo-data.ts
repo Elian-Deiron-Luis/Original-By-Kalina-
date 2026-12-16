@@ -77,7 +77,7 @@ export const DEFAULT_COPY: CustomerCopy = {
   collectionNote: 'A small, considered edit. New pieces arrive as the studio grows.',
   footerLine: 'A considered wardrobe for every day.',
   phone: '809-495-9620',
-  instagram: '@originalbykalina',
+  instagram: 'Originals By Kalina',
 };
 
 export type Storefront = {

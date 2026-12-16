@@ -73,7 +73,11 @@ function whatsappHref(phone: string): string {
 }
 
 function instagramHref(handle: string): string {
-  const clean = handle.replace(/^@/, '').trim();
+  const clean = handle
+    .replace(/^@/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._]/g, '');
   return clean ? `https://instagram.com/${clean}` : '';
 }
 
