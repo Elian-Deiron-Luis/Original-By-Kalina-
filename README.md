@@ -39,7 +39,7 @@ This is demo data only. There is no real account and nothing is sent to a server
 
 ### Customer app
 
-1. Open the customer app. Enter the email of your Gmail, iCloud (Apple) or any other account and click **Continue**. No password is needed in this demo.
+1. Open the customer app. Pick **Gmail**, **Email** or **Apple**, enter that account's email and click **Send my code**. This demo cannot send real email, so the 6-digit code is shown on the screen: type it and click **Verify and enter**. No password is needed.
 2. Click any piece's photo. Write your name, choose how many you want, pick **Card** or **Cash** and read the total, then click **Continue**.
 3. If you chose **Cash**, pick the day and the place to meet. If you chose **Card**, you see the BHD account details (account `12096370019`, Stanislav Kalina, `402-2232873-0`).
 4. The order is saved: it appears in **My orders** in the customer app and in the owner app's Orders page. Stock goes down.
