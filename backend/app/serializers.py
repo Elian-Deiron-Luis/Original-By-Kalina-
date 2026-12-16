@@ -38,6 +38,9 @@ def settings_out(settings: StoreSettings) -> SettingsOut:
     if settings.wallpaper_type and settings.wallpaper_data:
         wallpaper_url = f"/api/wallpaper?v={settings.wallpaper_version}"
     logo_url = f"/api/logo?v={settings.logo_version}" if settings.logo_data else ""
+    hero_image_url = (
+        f"/api/hero-image?v={settings.hero_image_version}" if settings.hero_image else ""
+    )
     return SettingsOut(
         store_name=settings.store_name,
         tagline=settings.tagline,
@@ -52,6 +55,8 @@ def settings_out(settings: StoreSettings) -> SettingsOut:
         wallpaper_version=settings.wallpaper_version,
         wallpaper_url=wallpaper_url,
         logo_url=logo_url,
+        content_json=settings.content_json,
+        hero_image_url=hero_image_url,
         updated_at=settings.updated_at,
     )
 

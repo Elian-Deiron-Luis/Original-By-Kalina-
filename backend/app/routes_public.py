@@ -66,6 +66,12 @@ def public_logo(db: Session = Depends(get_db)) -> Response:
     return media_response(settings.logo_data, "No logo.")
 
 
+@router.get("/hero-image")
+def public_hero_image(db: Session = Depends(get_db)) -> Response:
+    settings = get_settings_or_create(db)
+    return media_response(settings.hero_image, "No hero image.")
+
+
 @router.get("/products", response_model=list[ProductOut])
 def public_products(
     category: str | None = Query(default=None),

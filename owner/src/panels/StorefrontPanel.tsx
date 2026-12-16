@@ -1,5 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import { formatMoney, type StoreSettings } from "../../../shared/types";
+import {
+  CONTENT_FIELDS,
+  parseContent,
+  type CustomerContent,
+} from "../../../shared/content";
 import { absoluteUrl, saveOwnerSettings } from "../api";
 import { centsToInput, parseMoneyToCents } from "../helpers";
 
@@ -37,6 +42,10 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
   const [logoData, setLogoData] = useState<string | null>(null);
   const [logoPreview, setLogoPreview] = useState(absoluteUrl(settings.logo_url ?? ""));
   const [logoBusy, setLogoBusy] = useState(false);
+  const [heroData, setHeroData] = useState<string | null>(null);
+  const [heroPreview, setHeroPreview] = useState(absoluteUrl(settings.hero_image_url ?? ""));
+  const [heroBusy, setHeroBusy] = useState(false);
+  const [content, setContent] = useState<CustomerContent>(() => parseContent(settings.content_json));
   const [saving, setSaving] = useState(false);
   const [flash, setFlash] = useState("");
   const [error, setError] = useState("");
@@ -57,6 +66,9 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
     setWallpaperPreview(absoluteUrl(settings.wallpaper_url ?? ""));
     setLogoData(null);
     setLogoPreview(absoluteUrl(settings.logo_url ?? ""));
+    setHeroData(null);
+    setHeroPreview(absoluteUrl(settings.hero_image_url ?? ""));
+    setContent(parseContent(settings.content_json));
   }, [settings.updated_at]);
 
   async function handleWallpaperUpload(file: File | undefined) {
@@ -130,6 +142,41 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
     setError("");
   }
 
+  async function handleHeroUpload(file: File | undefined) {
+    if (!file) return;
+    setFlash("");
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Choose an image file for the hero photo.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("That photo is too big. Use an image under 2 MB.");
+      return;
+    }
+    setHeroBusy(true);
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      setHeroData(dataUrl);
+      setHeroPreview(dataUrl);
+    } catch {
+      setError("Could not read that file.");
+    } finally {
+      setHeroBusy(false);
+    }
+  }
+
+  function removeHero() {
+    setHeroData("");
+    setHeroPreview("");
+    setFlash("");
+    setError("");
+  }
+
+  function updateContent(key: keyof CustomerContent, value: string) {
+    setContent((current) => ({ ...current, [key]: value }));
+  }
+
   async function submit(event: Event) {
     event.preventDefault();
     setFlash("");
@@ -169,6 +216,9 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
         wallpaper_url: wallpaperPreview,
         logo_data: logoData ?? undefined,
         logo_url: logoPreview,
+        content_json: JSON.stringify(content),
+        hero_image: heroData ?? undefined,
+        hero_image_url: heroPreview,
       });
       await onRefresh();
       setFlash("Storefront updated. Customers will see these changes right away.");
@@ -384,6 +434,74 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
               </div>
             </div>
           </div>
+
+          <div class="field span-2">
+            <label>Hero photo</label>
+            <div class="wallpaper-editor">
+              <div class="wallpaper-editor__preview">
+                {heroPreview ? (
+                  <img src={heroPreview} alt="" />
+                ) : (
+                  <span>The first product photo is used</span>
+                )}
+              </div>
+              <div class="wallpaper-editor__actions">
+                <label class="btn btn-ghost">
+                  {heroBusy ? "Reading..." : heroPreview ? "Change hero photo" : "Upload hero photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    class="sr-only"
+                    disabled={heroBusy || saving}
+                    onChange={(e) => {
+                      const input = e.currentTarget as HTMLInputElement;
+                      const file = input.files?.[0];
+                      input.value = "";
+                      void handleHeroUpload(file);
+                    }}
+                  />
+                </label>
+                {heroPreview && (
+                  <button type="button" class="btn btn-ghost" onClick={removeHero}>
+                    Remove hero photo
+                  </button>
+                )}
+                <small>The big photo in the customer hero. Up to 2 MB.</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="field span-2">
+            <label>Customer words</label>
+            <small>
+              Every main line the customer reads. Use {"{store}"} and {"{year}"} where needed.
+            </small>
+          </div>
+
+          {CONTENT_FIELDS.map((field) => (
+            <div class={`field ${field.multiline ? "span-2" : ""}`} key={field.key}>
+              <label for={`sf-copy-${field.key}`}>{field.label}</label>
+              {field.multiline ? (
+                <textarea
+                  id={`sf-copy-${field.key}`}
+                  rows={3}
+                  value={content[field.key]}
+                  onInput={(e) =>
+                    updateContent(field.key, (e.currentTarget as HTMLTextAreaElement).value)
+                  }
+                />
+              ) : (
+                <input
+                  id={`sf-copy-${field.key}`}
+                  type="text"
+                  value={content[field.key]}
+                  onInput={(e) =>
+                    updateContent(field.key, (e.currentTarget as HTMLInputElement).value)
+                  }
+                />
+              )}
+            </div>
+          ))}
         </div>
 
         {flash && (

@@ -125,6 +125,13 @@ def owner_update_settings(payload: SettingsIn, db: Session = Depends(get_db)) ->
         settings.logo_data = payload.logo_data
         settings.logo_version = now_iso() if payload.logo_data else ""
 
+    if payload.content_json is not None:
+        settings.content_json = payload.content_json
+
+    if payload.hero_image is not None:
+        settings.hero_image = payload.hero_image
+        settings.hero_image_version = now_iso() if payload.hero_image else ""
+
     settings.updated_at = now_iso()
     db.commit()
     db.refresh(settings)

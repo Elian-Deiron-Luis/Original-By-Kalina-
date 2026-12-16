@@ -74,7 +74,7 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 ## How to test the main flow
 
 1. Open the customer catalog and the owner studio.
-2. In the owner studio, open **Storefront** and change the store name, announcement, logo or wallpaper (photo or video). Save.
+2. In the owner studio, open **Storefront** and change the store name, announcement, logo, hero photo, wallpaper (photo or video) or any of the **customer words**. Save.
 3. Go back to the customer catalog and press refresh (F5). The new text appears.
 4. In the customer catalog, choose a size, add a product to the cart, write your name and phone and place the order. Note the order code (`OBK-XXXXXX`).
 5. In the owner studio, open **Orders**. The order is there with the customer name, phone, items and total. Change the status to **Preparing** or **Delivered**.
@@ -102,7 +102,7 @@ Public (customer app):
 
 - `GET /api/products?category=&q=` — visible products (featured first)
 - `GET /api/settings` — storefront settings
-- `GET /api/wallpaper`, `GET /api/logo` — the uploaded background and logo files
+- `GET /api/wallpaper`, `GET /api/logo`, `GET /api/hero-image` — the uploaded background, logo and hero photo
 - `POST /api/orders` — place an order (validates stock and sizes, decreases stock)
 - `GET /api/health`
 
