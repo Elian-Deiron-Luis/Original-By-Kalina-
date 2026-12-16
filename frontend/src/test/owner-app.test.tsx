@@ -62,13 +62,13 @@ describe('Owner app', () => {
     expect(within(statCard('Pieces in stock')).getByText(/7 styles · 6 live in the shop/i)).toBeInTheDocument();
     expect(within(statCard('Retail value')).getByText('DOP 5,082')).toBeInTheDocument();
     expect(within(statCard('Low stock')).getByText('3')).toBeInTheDocument();
-    expect(within(statCard('New orders')).getByText('2')).toBeInTheDocument();
+    expect(within(statCard('New orders')).getByText('0')).toBeInTheDocument();
+    expect(within(statCard('New orders')).getByText(/of 0 orders in total/i)).toBeInTheDocument();
 
     expect(
       screen.getByRole('heading', { level: 2, name: /latest from customers/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText('OBK-1048')).toBeInTheDocument();
-    expect(screen.getByText('Maya K.')).toBeInTheDocument();
+    expect(screen.getByText('No orders yet.')).toBeInTheDocument();
     expect(screen.queryByText('Lena Ribbed Tee')).not.toBeInTheDocument();
 
     const savedSession = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -76,7 +76,7 @@ describe('Owner app', () => {
     expect(JSON.parse(savedSession ?? '{}').user.email).toBe(DEMO_ACCOUNT.email);
   });
 
-  it('opens the Orders page and lists the demo orders', async () => {
+  it('opens the Orders page with no orders yet', async () => {
     const user = userEvent.setup();
     await signIn(user);
 
@@ -87,17 +87,9 @@ describe('Owner app', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('heading', { level: 2, name: 'All orders' })).toBeInTheDocument();
-    expect(screen.getAllByText(/^OBK-10/)).toHaveLength(5);
-
-    for (const name of ['Maya K.', 'Elira D.', 'Sara P.', 'Nora B.', 'Lina M.']) {
-      expect(screen.getByText(name)).toBeInTheDocument();
-    }
-
-    const order = screen.getByText('OBK-1046').closest('li');
-    expect(order).not.toBeNull();
-    expect(within(order as HTMLElement).getByText('Sara P.')).toBeInTheDocument();
-    expect(within(order as HTMLElement).getByText('Packing')).toBeInTheDocument();
-    expect(within(order as HTMLElement).getByText('DOP 194')).toBeInTheDocument();
+    expect(screen.getByText('No orders yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /new order/i })).toBeInTheDocument();
+    expect(screen.queryByText(/^OBK-10/)).not.toBeInTheDocument();
   });
 
   it('lets the owner edit a piece and shows the change in the customer app', async () => {

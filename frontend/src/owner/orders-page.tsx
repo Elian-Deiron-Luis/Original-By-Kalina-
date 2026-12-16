@@ -1,13 +1,20 @@
+import { useState } from 'preact/hooks';
 import {
   getOrderCounts,
   sortOrdersNewestFirst,
   type Order,
   type OrderStatus,
+  type Product,
 } from '../shared/demo-data';
+import { CheckIcon, CloseIcon, PlusIcon } from '../shared/icons';
+import { OrderEditDialog } from './order-edit-dialog';
 import { OrderList } from './order-list';
 
 type OrdersPageProps = {
   orders: Order[];
+  products: Product[];
+  onSaveOrder: (order: Order, previous: Order | null) => void;
+  onDeleteOrder: (order: Order) => void;
 };
 
 const SUMMARY_ITEMS: { status: OrderStatus; label: string; hint: string }[] = [
@@ -17,22 +24,102 @@ const SUMMARY_ITEMS: { status: OrderStatus; label: string; hint: string }[] = [
   { status: 'delivered', label: 'Delivered', hint: 'Complete' },
 ];
 
-export function OrdersPage({ orders }: OrdersPageProps) {
+function nextOrderId(orders: Order[]): string {
+  const highest = orders.reduce((top, order) => {
+    const match = /^OBK-(\d+)$/.exec(order.id);
+    return match ? Math.max(top, Number(match[1])) : top;
+  }, 1048);
+  return `OBK-${highest + 1}`;
+}
+
+export function OrdersPage({
+  orders,
+  products,
+  onSaveOrder,
+  onDeleteOrder,
+}: OrdersPageProps) {
   const counts = getOrderCounts(orders);
   const sortedOrders = sortOrdersNewestFirst(orders);
+  const [draft, setDraft] = useState<Order | null>(null);
+  const [previous, setPrevious] = useState<Order | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  function openNewOrder() {
+    setNotice('');
+    setIsNew(true);
+    setPrevious(null);
+    setDraft({
+      id: nextOrderId(orders),
+      customerName: '',
+      placedAt: new Date().toISOString(),
+      status: 'new',
+      items: [],
+      total: 0,
+    });
+  }
+
+  function openOrder(order: Order) {
+    setNotice('');
+    setIsNew(false);
+    setPrevious(order);
+    setDraft({ ...order, items: order.items.map((item) => ({ ...item })) });
+  }
+
+  function closeDialog() {
+    setDraft(null);
+    setPrevious(null);
+  }
+
+  function handleSave(nextOrder: Order) {
+    onSaveOrder(nextOrder, previous);
+    closeDialog();
+    setNotice(
+      isNew
+        ? `${nextOrder.id} created. Stock was updated.`
+        : `${nextOrder.id} saved. Stock was updated.`,
+    );
+  }
+
+  function handleDelete(order: Order) {
+    onDeleteOrder(order);
+    setNotice(`${order.id} deleted. Stock was returned.`);
+  }
 
   return (
     <div class="page-stack">
       <header class="page-header">
         <div>
-          <p class="eyebrow">Orders · Demo data</p>
+          <p class="eyebrow">Orders · Owner only</p>
           <h1>Every order, in one place.</h1>
           <p class="dashboard-header__sub">
-            A simple view of what customers have ordered. Status and checkout actions come next.
+            Create orders from the pieces you have in stock. Saving an order lowers stock and
+            deleting one gives it back.
           </p>
         </div>
-        <span class="panel__meta">{counts.all} orders</span>
+        <div class="header-actions">
+          <span class="panel__meta">{counts.all} orders</span>
+          <button type="button" class="button button--primary" onClick={openNewOrder}>
+            <PlusIcon />
+            New order
+          </button>
+        </div>
       </header>
+
+      {notice && (
+        <div class="notice" role="status">
+          <CheckIcon />
+          <span>{notice}</span>
+          <button
+            type="button"
+            class="notice__close"
+            onClick={() => setNotice('')}
+            aria-label="Dismiss notice"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      )}
 
       <section class="order-summary-grid" aria-label="Order summary">
         {SUMMARY_ITEMS.map((item) => (
@@ -53,15 +140,26 @@ export function OrdersPage({ orders }: OrdersPageProps) {
             <p class="eyebrow">Latest first</p>
             <h2 id="all-orders-title">All orders</h2>
           </div>
-          <span class="panel__meta">Read-only for now</span>
+          <span class="panel__meta">Saved in this browser</span>
         </div>
 
-        <OrderList orders={sortedOrders} />
+        <OrderList orders={sortedOrders} onEdit={openOrder} onDelete={handleDelete} />
       </section>
+
+      {draft && (
+        <OrderEditDialog
+          order={draft}
+          previous={previous}
+          products={products}
+          isNew={isNew}
+          onSave={handleSave}
+          onClose={closeDialog}
+        />
+      )}
 
       <footer class="dashboard-footer">
         <span>Original By Kalina · Owner studio</span>
-        <span>Orders shown here are demo data</span>
+        <span>Orders change your stock in this browser</span>
       </footer>
     </div>
   );

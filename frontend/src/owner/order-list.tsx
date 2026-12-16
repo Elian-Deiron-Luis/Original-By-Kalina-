@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import {
   ORDER_STATUS_LABELS,
   countOrderItems,
@@ -5,8 +6,21 @@ import {
   formatOrderDate,
   type Order,
 } from '../shared/demo-data';
+import { TrashIcon } from '../shared/icons';
 
-export function OrderList({ orders }: { orders: Order[] }) {
+type OrderListProps = {
+  orders: Order[];
+  onEdit?: (order: Order) => void;
+  onDelete?: (order: Order) => void;
+};
+
+export function OrderList({ orders, onEdit, onDelete }: OrderListProps) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
+  if (orders.length === 0) {
+    return <p class="empty-state">No orders yet.</p>;
+  }
+
   return (
     <ul class="order-list">
       {orders.map((order) => {
@@ -32,6 +46,54 @@ export function OrderList({ orders }: { orders: Order[] }) {
               <span class="order-count">
                 {itemCount} {itemCount === 1 ? 'item' : 'items'}
               </span>
+
+              {(onEdit || onDelete) && (
+                <div class="order-card__actions">
+                  {onEdit && (
+                    <button
+                      type="button"
+                      class="button button--outline button--small"
+                      onClick={() => onEdit(order)}
+                      aria-label={`Edit order ${order.id}`}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {onDelete &&
+                    (confirmingId === order.id ? (
+                      <>
+                        <button
+                          type="button"
+                          class="button button--danger button--small"
+                          onClick={() => {
+                            onDelete(order);
+                            setConfirmingId(null);
+                          }}
+                          aria-label={`Confirm delete order ${order.id}`}
+                        >
+                          Delete?
+                        </button>
+                        <button
+                          type="button"
+                          class="button button--ghost button--small"
+                          onClick={() => setConfirmingId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        class="button button--ghost button--small"
+                        onClick={() => setConfirmingId(order.id)}
+                        aria-label={`Delete order ${order.id}`}
+                      >
+                        <TrashIcon />
+                        Delete
+                      </button>
+                    ))}
+                </div>
+              )}
             </div>
           </li>
         );

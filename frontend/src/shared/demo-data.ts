@@ -195,64 +195,7 @@ export const DEMO_PRODUCTS: Product[] = [
   },
 ];
 
-export const DEMO_ORDERS: Order[] = [
-  {
-    id: 'OBK-1048',
-    customerName: 'Maya K.',
-    placedAt: '2026-12-15T09:20:00.000Z',
-    status: 'new',
-    items: [
-      { productId: 'aria-linen-shirt', name: 'Aria Linen Shirt', quantity: 1, unitPrice: 78 },
-      { productId: 'studio-stripe-tee', name: 'Studio Stripe Tee', quantity: 1, unitPrice: 42 },
-    ],
-    total: 120,
-  },
-  {
-    id: 'OBK-1047',
-    customerName: 'Elira D.',
-    placedAt: '2026-12-14T16:45:00.000Z',
-    status: 'new',
-    items: [{ productId: 'mara-court-sneaker', name: 'Mara Court Sneaker', quantity: 1, unitPrice: 132 }],
-    total: 132,
-  },
-  {
-    id: 'OBK-1046',
-    customerName: 'Sara P.',
-    placedAt: '2026-12-13T11:10:00.000Z',
-    status: 'packing',
-    items: [
-      {
-        productId: 'everyday-heavyweight-tee',
-        name: 'Everyday Tee',
-        quantity: 2,
-        unitPrice: 38,
-      },
-      { productId: 'noa-city-sneaker', name: 'Noa City Sneaker', quantity: 1, unitPrice: 118 },
-    ],
-    total: 194,
-  },
-  {
-    id: 'OBK-1045',
-    customerName: 'Nora B.',
-    placedAt: '2026-12-11T14:05:00.000Z',
-    status: 'shipped',
-    items: [
-      { productId: 'sienna-poplin-shirt', name: 'Sienna Poplin Shirt', quantity: 1, unitPrice: 72 },
-      { productId: 'studio-stripe-tee', name: 'Studio Stripe Tee', quantity: 2, unitPrice: 42 },
-    ],
-    total: 156,
-  },
-  {
-    id: 'OBK-1044',
-    customerName: 'Lina M.',
-    placedAt: '2026-12-09T10:30:00.000Z',
-    status: 'delivered',
-    items: [
-      { productId: 'aria-linen-shirt', name: 'Aria Linen Shirt', quantity: 1, unitPrice: 78 },
-    ],
-    total: 78,
-  },
-];
+export const DEMO_ORDERS: Order[] = [];
 
 export const ORDER_STATUSES: OrderStatus[] = ['new', 'packing', 'shipped', 'delivered'];
 

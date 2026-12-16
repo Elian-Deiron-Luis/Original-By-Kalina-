@@ -2,7 +2,6 @@ import {
   DEFAULT_COPY,
   DEFAULT_STOREFRONT,
   DEMO_ACCOUNT,
-  DEMO_ORDERS,
   DEMO_PRODUCTS,
   type Category,
   type CustomerCopy,
@@ -18,6 +17,7 @@ export const PUBLIC_CATALOG_KEY = 'original-by-kalina:public-catalog';
 export const OWNER_STOREFRONT_KEY = 'original-by-kalina:owner-storefront';
 export const PUBLIC_STOREFRONT_KEY = 'original-by-kalina:public-storefront';
 export const ORDERS_STORAGE_KEY = 'original-by-kalina:orders';
+export const ORDERS_VERSION_KEY = 'original-by-kalina:orders-version';
 export const STORE_UPDATED_EVENT = 'original-by-kalina:store-updated';
 
 export type Session = {
@@ -88,10 +88,6 @@ function isOrder(value: unknown): value is Order {
 
 function cloneProducts(products: Product[]): Product[] {
   return products.map((product) => ({ ...product }));
-}
-
-function cloneOrders(orders: Order[]): Order[] {
-  return orders.map((order) => ({ ...order, items: order.items.map((item) => ({ ...item })) }));
 }
 
 export function buildDemoSession(): Session {
@@ -321,20 +317,28 @@ export function loadPublicStorefront(): Storefront {
 
 export function loadOrders(): Order[] {
   try {
+    if (localStorage.getItem(ORDERS_VERSION_KEY) !== '2') {
+      // Version 1 shipped with five sample orders. Version 2 starts empty.
+      localStorage.removeItem(ORDERS_STORAGE_KEY);
+      localStorage.setItem(ORDERS_VERSION_KEY, '2');
+    }
+
     const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.every(isOrder)) return parsed;
     }
   } catch {
-    // Seed demo orders below when the saved value is broken.
+    // An empty order list is used when the saved value is broken.
   }
 
-  const seed = cloneOrders(DEMO_ORDERS);
+  return [];
+}
+
+export function saveOrders(orders: Order[]): void {
   try {
-    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(seed));
+    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
   } catch {
     // The in-memory orders are enough for this visit.
   }
-  return seed;
 }

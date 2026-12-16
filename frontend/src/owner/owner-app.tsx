@@ -6,6 +6,7 @@ import {
   loadOwnerCatalog,
   loadOwnerStorefront,
   loadSession,
+  saveOrders,
   saveOwnerCatalog,
   saveOwnerStorefront,
   saveSession,
@@ -27,7 +28,7 @@ export function OwnerApp() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
   const [products, setProducts] = useState<Product[]>(() => loadOwnerCatalog());
   const [storefront, setStorefront] = useState<Storefront>(() => loadOwnerStorefront());
-  const [orders] = useState<Order[]>(() => loadOrders());
+  const [orders, setOrders] = useState<Order[]>(() => loadOrders());
   const [view, setView] = useState<OwnerView>(() => getViewFromHash());
 
   useEffect(() => {
@@ -72,6 +73,47 @@ export function OwnerApp() {
     saveOwnerCatalog(nextProducts);
   }
 
+  function unitsByProduct(order: Order | null): Map<string, number> {
+    const units = new Map<string, number>();
+    order?.items.forEach((item) => {
+      units.set(item.productId, (units.get(item.productId) ?? 0) + item.quantity);
+    });
+    return units;
+  }
+
+  function applyOrderStock(nextOrder: Order, previousOrder: Order | null) {
+    const before = unitsByProduct(previousOrder);
+    const after = unitsByProduct(nextOrder);
+    const nextProducts = products.map((product) => {
+      const oldUnits = before.get(product.id) ?? 0;
+      const newUnits = after.get(product.id) ?? 0;
+      if (oldUnits === 0 && newUnits === 0) return product;
+      return { ...product, stock: Math.max(0, product.stock + oldUnits - newUnits) };
+    });
+    setProducts(nextProducts);
+    saveOwnerCatalog(nextProducts);
+  }
+
+  function handleSaveOrder(nextOrder: Order, previousOrder: Order | null) {
+    applyOrderStock(nextOrder, previousOrder);
+    const exists = orders.some((order) => order.id === nextOrder.id);
+    const nextOrders = exists
+      ? orders.map((order) => (order.id === nextOrder.id ? nextOrder : order))
+      : [nextOrder, ...orders];
+    setOrders(nextOrders);
+    saveOrders(nextOrders);
+  }
+
+  function handleDeleteOrder(order: Order) {
+    applyOrderStock(
+      { ...order, items: [] },
+      order,
+    );
+    const nextOrders = orders.filter((item) => item.id !== order.id);
+    setOrders(nextOrders);
+    saveOrders(nextOrders);
+  }
+
   function handleSaveStorefront(nextStorefront: Storefront): boolean {
     if (!saveOwnerStorefront(nextStorefront)) return false;
     setStorefront(nextStorefront);
@@ -97,7 +139,14 @@ export function OwnerApp() {
           onNavigate={navigate}
         />
       )}
-      {view === 'orders' && <OrdersPage orders={orders} />}
+      {view === 'orders' && (
+        <OrdersPage
+          orders={orders}
+          products={products}
+          onSaveOrder={handleSaveOrder}
+          onDeleteOrder={handleDeleteOrder}
+        />
+      )}
       {view === 'catalog' && (
         <CatalogPage
           products={products}
