@@ -21,7 +21,7 @@ class Product(Base):
     stock: Mapped[int] = mapped_column(Integer, default=0)
     sizes: Mapped[str] = mapped_column(String(200), default="")
     colors: Mapped[str] = mapped_column(String(200), default="")
-    image_url: Mapped[str] = mapped_column(String(500), default="")
+    image_url: Mapped[str] = mapped_column(Text, default="")
     featured: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[str] = mapped_column(String(40), default=now_iso)
