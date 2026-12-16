@@ -22,10 +22,13 @@ import {
   PUBLIC_CATALOG_KEY,
   PUBLIC_STOREFRONT_KEY,
   STORE_UPDATED_EVENT,
+  updateCustomerOrder,
+  type CustomerOrderEdit,
 } from '../shared/storage';
 import { loadWallpaperVideo } from '../shared/video-store';
 import { averageColor, wallpaperTint, type Rgb } from '../shared/contrast';
 import { PurchaseDialog, type PlaceOrderInput } from './purchase-dialog';
+import { OrderEditDialog } from './order-edit-dialog';
 
 type Filter = 'All' | Category;
 
@@ -124,6 +127,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
   const [imagePortrait, setImagePortrait] = useState(false);
   const [wallpaperTint, setWallpaperTint] = useState<WallpaperTint | null>(null);
   const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [filter, setFilter] = useState<Filter>('All');
 
   useEffect(() => {
@@ -276,6 +280,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
       quantity: input.quantity,
       payment: input.payment,
       email: email || 'guest@originalbykalina.demo',
+      customerName: input.customerName,
       meetDate: input.payment === 'cash' ? input.meetDate : undefined,
       meetPlace: input.payment === 'cash' ? input.meetPlace : undefined,
     });
@@ -286,6 +291,16 @@ export function CustomerApp({ email = '' }: { email?: string }) {
       setProducts(loadPublicCatalog());
     }
     return order;
+  }
+
+  function handleUpdateOrder(edit: CustomerOrderEdit): Order | null {
+    if (!editingOrder) return null;
+    const updated = updateCustomerOrder(editingOrder.id, edit);
+    if (updated) {
+      setOrders(loadOrders());
+      setProducts(loadPublicCatalog());
+    }
+    return updated;
   }
 
   return (
@@ -502,7 +517,18 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                             ? `Delivery: ${deliveryLabel(order.deliverAt)}`
                             : `Ordered ${formatOrderDate(order.placedAt)}`}
                         </span>
-                        <strong>{formatMoney(order.total)}</strong>
+                        <div class="customer-order__foot-right">
+                          <strong>{formatMoney(order.total)}</strong>
+                          {order.status === 'new' && (
+                            <button
+                              type="button"
+                              class="button button--ghost button--small"
+                              onClick={() => setEditingOrder(order)}
+                            >
+                              Edit order
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </li>
                   );
@@ -541,6 +567,15 @@ export function CustomerApp({ email = '' }: { email?: string }) {
           product={purchaseProduct}
           onPlaceOrder={handlePlaceOrder}
           onClose={() => setPurchaseProduct(null)}
+        />
+      )}
+
+      {editingOrder && (
+        <OrderEditDialog
+          order={editingOrder}
+          products={products}
+          onSave={handleUpdateOrder}
+          onClose={() => setEditingOrder(null)}
         />
       )}
     </div>

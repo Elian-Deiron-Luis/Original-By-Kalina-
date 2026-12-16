@@ -382,13 +382,25 @@ export type CustomerOrderInput = {
   quantity: number;
   payment: 'card' | 'cash';
   email: string;
+  customerName: string;
   meetDate?: string;
   meetPlace?: string;
 };
 
+function laterDay(a?: string, b?: string): string | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return a.slice(0, 10) >= b.slice(0, 10) ? a : b;
+}
+
+function orderTotal(items: Order['items']): number {
+  return items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+}
+
 /**
- * Places an order from the customer app: lowers the owner stock,
- * saves the order and returns it. Returns null when there is not enough stock.
+ * Places an order from the customer app: lowers the owner stock and saves it.
+ * If the customer already has an open order, the piece is added to it.
+ * Returns null when there is not enough stock.
  */
 export function placeCustomerOrder(input: CustomerOrderInput): Order | null {
   if (!Number.isInteger(input.quantity) || input.quantity < 1) return null;
@@ -403,33 +415,142 @@ export function placeCustomerOrder(input: CustomerOrderInput): Order | null {
     input.payment === 'cash' && input.meetDate
       ? input.meetDate
       : new Date(placedAt.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const meetAt = input.payment === 'cash' ? input.meetDate : undefined;
+  const meetPlace = input.payment === 'cash' ? input.meetPlace : undefined;
+  const customerName =
+    input.customerName.trim() || input.email.split('@')[0] || 'Online customer';
 
-  const order: Order = {
-    id: nextOrderId(orders),
-    customerName: input.email.split('@')[0] || 'Online customer',
-    customerEmail: input.email,
-    placedAt: placedAt.toISOString(),
-    status: 'new',
-    payment: input.payment,
-    meetAt: input.payment === 'cash' ? input.meetDate : undefined,
-    meetPlace: input.payment === 'cash' ? input.meetPlace : undefined,
-    deliverAt,
-    items: [
-      {
+  const current = orders.find(
+    (order) => order.customerEmail === input.email && order.status === 'new',
+  );
+
+  let saved: Order;
+  let nextOrders: Order[];
+
+  if (current) {
+    const items = [...current.items];
+    const existing = items.findIndex((item) => item.productId === product.id);
+    if (existing >= 0) {
+      items[existing] = {
+        ...items[existing],
+        name: product.name,
+        unitPrice: product.price,
+        quantity: items[existing].quantity + input.quantity,
+      };
+    } else {
+      items.push({
         productId: product.id,
         name: product.name,
         quantity: input.quantity,
         unitPrice: product.price,
-      },
-    ],
-    total: product.price * input.quantity,
-  };
+      });
+    }
+
+    saved = {
+      ...current,
+      customerName,
+      items,
+      total: orderTotal(items),
+      deliverAt: laterDay(current.deliverAt, deliverAt),
+      meetAt: current.meetAt ?? meetAt,
+      meetPlace: current.meetPlace ?? meetPlace,
+    };
+    nextOrders = orders.map((order) => (order.id === saved.id ? saved : order));
+  } else {
+    saved = {
+      id: nextOrderId(orders),
+      customerName,
+      customerEmail: input.email,
+      placedAt: placedAt.toISOString(),
+      status: 'new',
+      payment: input.payment,
+      meetAt,
+      meetPlace,
+      deliverAt,
+      items: [
+        {
+          productId: product.id,
+          name: product.name,
+          quantity: input.quantity,
+          unitPrice: product.price,
+        },
+      ],
+      total: product.price * input.quantity,
+    };
+    nextOrders = [saved, ...orders];
+  }
 
   saveOwnerCatalog(
     catalog.map((item) =>
       item.id === product.id ? { ...item, stock: item.stock - input.quantity } : item,
     ),
   );
-  saveOrders([order, ...orders]);
-  return order;
+  saveOrders(nextOrders);
+  return saved;
+}
+
+export type CustomerOrderEdit = {
+  items: { productId: string; quantity: number }[];
+  meetDate?: string;
+  meetPlace?: string;
+};
+
+/**
+ * Edits an open customer order. Quantities are checked against stock.
+ * Returns null when the order cannot be changed.
+ */
+export function updateCustomerOrder(orderId: string, edit: CustomerOrderEdit): Order | null {
+  const orders = loadOrders();
+  const order = orders.find((item) => item.id === orderId);
+  if (!order || order.status !== 'new') return null;
+  if (edit.items.length === 0) return null;
+
+  const catalog = loadOwnerCatalog();
+  const before = new Map<string, number>();
+  order.items.forEach((item) => {
+    before.set(item.productId, (before.get(item.productId) ?? 0) + item.quantity);
+  });
+
+  const after = new Map<string, number>();
+  for (const item of edit.items) {
+    if (!Number.isInteger(item.quantity) || item.quantity < 1) return null;
+    after.set(item.productId, (after.get(item.productId) ?? 0) + item.quantity);
+  }
+
+  for (const [productId, quantity] of after) {
+    const product = catalog.find((item) => item.id === productId);
+    if (!product) return null;
+    if (product.stock + (before.get(productId) ?? 0) < quantity) return null;
+  }
+
+  const items: Order['items'] = edit.items.map((item) => {
+    const product = catalog.find((entry) => entry.id === item.productId);
+    const oldLine = order.items.find((line) => line.productId === item.productId);
+    return {
+      productId: item.productId,
+      name: product?.name ?? oldLine?.name ?? 'Removed piece',
+      quantity: item.quantity,
+      unitPrice: product?.price ?? oldLine?.unitPrice ?? 0,
+    };
+  });
+
+  const nextOrder: Order = {
+    ...order,
+    items,
+    total: orderTotal(items),
+    meetAt: edit.meetDate !== undefined ? edit.meetDate : order.meetAt,
+    meetPlace: edit.meetPlace !== undefined ? edit.meetPlace : order.meetPlace,
+    deliverAt: edit.meetDate ? edit.meetDate : order.deliverAt,
+  };
+
+  saveOwnerCatalog(
+    catalog.map((product) => {
+      const oldQuantity = before.get(product.id) ?? 0;
+      const newQuantity = after.get(product.id) ?? 0;
+      if (oldQuantity === 0 && newQuantity === 0) return product;
+      return { ...product, stock: product.stock + oldQuantity - newQuantity };
+    }),
+  );
+  saveOrders(orders.map((item) => (item.id === orderId ? nextOrder : item)));
+  return nextOrder;
 }

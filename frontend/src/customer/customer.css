@@ -1402,3 +1402,63 @@
   font-size: 1.1rem;
   font-weight: 500;
 }
+
+.customer-order__foot-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.order-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.order-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #faf5ee;
+}
+
+.order-edit-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.order-edit-row__copy strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-edit-row__copy span {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.order-edit-row__qty input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.purchase-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

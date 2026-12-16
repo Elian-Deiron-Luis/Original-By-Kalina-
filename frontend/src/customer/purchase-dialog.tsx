@@ -7,6 +7,7 @@ export type PlaceOrderInput = {
   payment: 'card' | 'cash';
   meetDate: string;
   meetPlace: string;
+  customerName: string;
 };
 
 type PurchaseDialogProps = {
@@ -39,6 +40,7 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
   const [step, setStep] = useState<Step>('details');
   const [placed, setPlaced] = useState<Order | null>(null);
   const [quantity, setQuantity] = useState('1');
+  const [customerName, setCustomerName] = useState('');
   const [payment, setPayment] = useState<Payment>('card');
   const [meetDate, setMeetDate] = useState('');
   const [meetPlace, setMeetPlace] = useState('');
@@ -66,6 +68,10 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
   const total = product.price * validQuantity;
 
   function handleContinue() {
+    if (!customerName.trim()) {
+      setError('Write your name, so the owner knows who ordered.');
+      return;
+    }
     if (validQuantity < 1) {
       setError('Choose how many pieces you want.');
       return;
@@ -84,6 +90,7 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
       payment,
       meetDate: payment === 'cash' ? meetDate : '',
       meetPlace: payment === 'cash' ? meetPlace.trim() : '',
+      customerName: customerName.trim(),
     });
     if (!order) {
       setError('Sorry, this piece just sold out. Close this window and pick another.');
@@ -150,6 +157,20 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                 <span class="purchase-piece__price">{formatMoney(product.price)} each</span>
               </div>
             </div>
+
+            <label class="purchase-field">
+              <span>Your name</span>
+              <input
+                type="text"
+                maxLength={60}
+                placeholder="e.g. Ana Pérez"
+                value={customerName}
+                onInput={(event) => {
+                  setCustomerName(event.currentTarget.value);
+                  setError('');
+                }}
+              />
+            </label>
 
             <div class="purchase-grid">
               <label class="purchase-field">
@@ -341,7 +362,8 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                 : `You chose ${validQuantity} × ${product.name} for ${formatMoney(total)}, to pay by card to the BHD account.`}
             </p>
             <p class="purchase-demo-note">
-              The order is saved for the owner. No payment was taken online.
+              The order is saved for the owner. No payment was taken online. If you order more
+              pieces, they are added to this order until the owner starts packing it.
             </p>
             <button type="button" class="button button--primary" onClick={onClose}>
               Back to the catalog
