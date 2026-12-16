@@ -41,6 +41,11 @@ class StoreSettings(Base):
     show_out_of_stock: Mapped[bool] = mapped_column(Boolean, default=True)
     contact_phone: Mapped[str] = mapped_column(String(60), default="")
     instagram: Mapped[str] = mapped_column(String(120), default="")
+    wallpaper_type: Mapped[str] = mapped_column(String(10), default="")
+    wallpaper_data: Mapped[str] = mapped_column(Text, default="")
+    wallpaper_version: Mapped[str] = mapped_column(String(40), default="")
+    logo_data: Mapped[str] = mapped_column(Text, default="")
+    logo_version: Mapped[str] = mapped_column(String(40), default="")
     updated_at: Mapped[str] = mapped_column(String(40), default=now_iso)
 
 

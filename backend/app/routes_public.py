@@ -1,6 +1,8 @@
+import base64
+import binascii
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +31,39 @@ def get_settings_or_create(db: Session) -> StoreSettings:
 @router.get("/settings", response_model=SettingsOut)
 def public_settings(db: Session = Depends(get_db)) -> SettingsOut:
     return settings_out(get_settings_or_create(db))
+
+
+def media_response(data: str, missing: str) -> Response:
+    if not data:
+        raise HTTPException(status_code=404, detail=missing)
+
+    header, _, payload = data.partition(",")
+    media_type = "application/octet-stream"
+    if header.startswith("data:") and ";" in header:
+        media_type = header[5:].split(";")[0] or media_type
+
+    try:
+        content = base64.b64decode(payload)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=500, detail="The saved file is broken.") from exc
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
+@router.get("/wallpaper")
+def public_wallpaper(db: Session = Depends(get_db)) -> Response:
+    settings = get_settings_or_create(db)
+    return media_response(settings.wallpaper_data, "No wallpaper.")
+
+
+@router.get("/logo")
+def public_logo(db: Session = Depends(get_db)) -> Response:
+    settings = get_settings_or_create(db)
+    return media_response(settings.logo_data, "No logo.")
 
 
 @router.get("/products", response_model=list[ProductOut])

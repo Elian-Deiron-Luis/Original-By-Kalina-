@@ -3,6 +3,12 @@ import type { Order, OrderCreateInput, Product, StoreSettings } from "../../shar
 
 const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000").replace(/\/$/, "");
 
+/** Turns a backend path into a full URL. Data URLs and full URLs stay as they are. */
+export function assetUrl(path: string): string {
+  if (!path || path.startsWith("data:") || path.startsWith("http")) return path;
+  return `${API_URL}${path}`;
+}
+
 /**
  * Demo mode runs in the browser with localStorage and no backend.
  * - npm run demo: production build without VITE_API_URL -> demo mode

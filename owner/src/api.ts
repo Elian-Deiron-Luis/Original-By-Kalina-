@@ -20,6 +20,12 @@ export const CATALOG_URL =
   (import.meta.env.VITE_CATALOG_URL as string | undefined)?.replace(/\/$/, "") ||
   (IS_DEMO ? "../" : "http://localhost:5173");
 
+/** Turns a backend path into a full URL. Data URLs and full URLs stay as they are. */
+export function absoluteUrl(path: string): string {
+  if (!path || path.startsWith("data:") || path.startsWith("http")) return path;
+  return `${API_URL}${path}`;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {

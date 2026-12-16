@@ -108,6 +108,23 @@ def owner_update_settings(payload: SettingsIn, db: Session = Depends(get_db)) ->
     settings.show_out_of_stock = payload.show_out_of_stock
     settings.contact_phone = payload.contact_phone
     settings.instagram = payload.instagram
+
+    if payload.wallpaper_type is not None:
+        settings.wallpaper_type = payload.wallpaper_type
+    if payload.wallpaper_data is not None:
+        settings.wallpaper_data = payload.wallpaper_data
+    if payload.wallpaper_type == "":
+        settings.wallpaper_data = ""
+        settings.wallpaper_version = ""
+    elif payload.wallpaper_data is not None:
+        settings.wallpaper_version = now_iso()
+    if settings.wallpaper_type and not settings.wallpaper_data:
+        raise HTTPException(status_code=400, detail="Upload a wallpaper file first.")
+
+    if payload.logo_data is not None:
+        settings.logo_data = payload.logo_data
+        settings.logo_version = now_iso() if payload.logo_data else ""
+
     settings.updated_at = now_iso()
     db.commit()
     db.refresh(settings)

@@ -1,7 +1,16 @@
 import { useEffect, useState } from "preact/hooks";
 import { formatMoney, type StoreSettings } from "../../../shared/types";
-import { saveOwnerSettings } from "../api";
+import { absoluteUrl, saveOwnerSettings } from "../api";
 import { centsToInput, parseMoneyToCents } from "../helpers";
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the file."));
+    reader.readAsDataURL(file);
+  });
+}
 
 interface StorefrontPanelProps {
   ownerKey: string;
@@ -19,6 +28,15 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
   const [showOutOfStock, setShowOutOfStock] = useState(settings.show_out_of_stock);
   const [contactPhone, setContactPhone] = useState(settings.contact_phone);
   const [instagram, setInstagram] = useState(settings.instagram);
+  const [wallpaperType, setWallpaperType] = useState<"" | "image" | "video">(
+    settings.wallpaper_type ?? "",
+  );
+  const [wallpaperData, setWallpaperData] = useState<string | null>(null);
+  const [wallpaperPreview, setWallpaperPreview] = useState(absoluteUrl(settings.wallpaper_url ?? ""));
+  const [wallpaperBusy, setWallpaperBusy] = useState(false);
+  const [logoData, setLogoData] = useState<string | null>(null);
+  const [logoPreview, setLogoPreview] = useState(absoluteUrl(settings.logo_url ?? ""));
+  const [logoBusy, setLogoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [flash, setFlash] = useState("");
   const [error, setError] = useState("");
@@ -34,7 +52,83 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
     setShowOutOfStock(settings.show_out_of_stock);
     setContactPhone(settings.contact_phone);
     setInstagram(settings.instagram);
+    setWallpaperType(settings.wallpaper_type ?? "");
+    setWallpaperData(null);
+    setWallpaperPreview(absoluteUrl(settings.wallpaper_url ?? ""));
+    setLogoData(null);
+    setLogoPreview(absoluteUrl(settings.logo_url ?? ""));
   }, [settings.updated_at]);
+
+  async function handleWallpaperUpload(file: File | undefined) {
+    if (!file) return;
+    setFlash("");
+    setError("");
+    const isVideo = file.type.startsWith("video/");
+    const isImage = file.type.startsWith("image/");
+    if (!isVideo && !isImage) {
+      setError("Choose an image or a video file.");
+      return;
+    }
+    const maxBytes = isVideo ? 8 * 1024 * 1024 : 2 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setError(
+        isVideo
+          ? "That video is too big. Use a video under 8 MB."
+          : "That image is too big. Use an image under 2 MB.",
+      );
+      return;
+    }
+    setWallpaperBusy(true);
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      setWallpaperType(isVideo ? "video" : "image");
+      setWallpaperData(dataUrl);
+      setWallpaperPreview(dataUrl);
+    } catch {
+      setError("Could not read that file.");
+    } finally {
+      setWallpaperBusy(false);
+    }
+  }
+
+  function removeWallpaper() {
+    setWallpaperType("");
+    setWallpaperData("");
+    setWallpaperPreview("");
+    setFlash("");
+    setError("");
+  }
+
+  async function handleLogoUpload(file: File | undefined) {
+    if (!file) return;
+    setFlash("");
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Choose an image file for the logo.");
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError("That logo is too big. Use an image under 1 MB.");
+      return;
+    }
+    setLogoBusy(true);
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      setLogoData(dataUrl);
+      setLogoPreview(dataUrl);
+    } catch {
+      setError("Could not read that file.");
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
+  function removeLogo() {
+    setLogoData("");
+    setLogoPreview("");
+    setFlash("");
+    setError("");
+  }
 
   async function submit(event: Event) {
     event.preventDefault();
@@ -70,6 +164,11 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
         show_out_of_stock: showOutOfStock,
         contact_phone: contactPhone.trim(),
         instagram: instagram.trim(),
+        wallpaper_type: wallpaperType,
+        wallpaper_data: wallpaperData ?? undefined,
+        wallpaper_url: wallpaperPreview,
+        logo_data: logoData ?? undefined,
+        logo_url: logoPreview,
       });
       await onRefresh();
       setFlash("Storefront updated. Customers will see these changes right away.");
@@ -105,6 +204,42 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
               onInput={(e) => setStoreName((e.currentTarget as HTMLInputElement).value)}
             />
             <small>Shown in the header, hero and footer of the customer app.</small>
+          </div>
+
+          <div class="field span-2">
+            <label>Shop logo</label>
+            <div class="wallpaper-editor">
+              <div class="wallpaper-editor__preview wallpaper-editor__preview--logo">
+                {logoPreview ? (
+                  <img src={logoPreview} alt="" />
+                ) : (
+                  <span>No logo · the first letter of the name is used</span>
+                )}
+              </div>
+              <div class="wallpaper-editor__actions">
+                <label class="btn btn-ghost">
+                  {logoBusy ? "Reading..." : logoPreview ? "Change logo" : "Upload logo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    class="sr-only"
+                    disabled={logoBusy || saving}
+                    onChange={(e) => {
+                      const input = e.currentTarget as HTMLInputElement;
+                      const file = input.files?.[0];
+                      input.value = "";
+                      void handleLogoUpload(file);
+                    }}
+                  />
+                </label>
+                {logoPreview && (
+                  <button type="button" class="btn btn-ghost" onClick={removeLogo}>
+                    Remove logo
+                  </button>
+                )}
+                <small>PNG with a clear background works best. Up to 1 MB.</small>
+              </div>
+            </div>
           </div>
 
           <div class="field span-2">
@@ -202,6 +337,53 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
               onInput={(e) => setInstagram((e.currentTarget as HTMLInputElement).value)}
             />
           </div>
+
+          <div class="field span-2">
+            <label>Customer wallpaper</label>
+            <div class="wallpaper-editor">
+              <div class="wallpaper-editor__preview">
+                {wallpaperPreview ? (
+                  wallpaperType === "video" ? (
+                    <video src={wallpaperPreview} autoplay loop muted playsinline />
+                  ) : (
+                    <img src={wallpaperPreview} alt="" />
+                  )
+                ) : (
+                  <span>Default cream background</span>
+                )}
+              </div>
+              <div class="wallpaper-editor__actions">
+                <label class="btn btn-ghost">
+                  {wallpaperBusy
+                    ? "Reading..."
+                    : wallpaperPreview
+                      ? "Change wallpaper"
+                      : "Upload wallpaper"}
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    class="sr-only"
+                    disabled={wallpaperBusy || saving}
+                    onChange={(e) => {
+                      const input = e.currentTarget as HTMLInputElement;
+                      const file = input.files?.[0];
+                      input.value = "";
+                      void handleWallpaperUpload(file);
+                    }}
+                  />
+                </label>
+                {wallpaperPreview && (
+                  <button type="button" class="btn btn-ghost" onClick={removeWallpaper}>
+                    Remove wallpaper
+                  </button>
+                )}
+                <small>
+                  Photo or video (JPG, PNG, MP4, WebM). Images up to 2 MB, videos up to 8 MB. The
+                  customer app adds a soft layer so the text stays readable.
+                </small>
+              </div>
+            </div>
+          </div>
         </div>
 
         {flash && (
@@ -224,10 +406,25 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
 
       <aside class="preview-card" aria-label="Customer app preview">
         <span class="eyebrow">Live preview</span>
-        <div class="mini-store">
+        <div
+          class="mini-store"
+          style={
+            wallpaperPreview && wallpaperType === "image"
+              ? {
+                  backgroundImage: `linear-gradient(rgba(255,252,247,0.72), rgba(255,252,247,0.72)), url("${wallpaperPreview}")`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }
+              : undefined
+          }
+        >
           {announcement.trim() && <div class="mini-announce">{announcement.trim()}</div>}
           <div class="mini-bar">
-            <span class="mini-mark">{(storeName.trim().charAt(0) || "K").toUpperCase()}</span>
+            {logoPreview ? (
+              <img class="mini-mark mini-mark--logo" src={logoPreview} alt="" />
+            ) : (
+              <span class="mini-mark">{(storeName.trim().charAt(0) || "K").toUpperCase()}</span>
+            )}
             <div>
               <strong>{storeName.trim() || "Store name"}</strong>
               <small>{tagline.trim() || "Your tagline appears here"}</small>

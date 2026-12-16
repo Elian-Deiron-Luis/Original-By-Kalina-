@@ -8,7 +8,8 @@ import {
   type Product,
   type StoreSettings,
 } from "../../shared/types";
-import { fetchProducts, fetchSettings } from "./api";
+import { assetUrl, fetchProducts, fetchSettings } from "./api";
+import { averageColor, wallpaperTint } from "./contrast";
 import { CartDrawer } from "./components/CartDrawer";
 import { Header } from "./components/Header";
 import { IconSearch } from "./components/Icons";
@@ -46,6 +47,11 @@ export function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | null>(null);
+  const [wallpaperPortrait, setWallpaperPortrait] = useState(false);
+  const [wallpaperTintStyle, setWallpaperTintStyle] = useState<{
+    wash: string;
+    surface: string;
+  } | null>(null);
 
   const load = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
@@ -87,6 +93,50 @@ export function App() {
       /* storage can be full or blocked; the cart still works in memory */
     }
   }, [cart]);
+
+  const wallpaperType = settings?.wallpaper_type ?? "";
+  const wallpaperUrl = settings?.wallpaper_url ? assetUrl(settings.wallpaper_url) : "";
+
+  // Read the wallpaper so the page can pick a contrasting background.
+  useEffect(() => {
+    if (wallpaperType !== "image" || !wallpaperUrl) {
+      setWallpaperPortrait(false);
+      if (wallpaperType !== "video") setWallpaperTintStyle(null);
+      return;
+    }
+
+    let cancelled = false;
+    const image = new Image();
+    // The API is on another port, so ask for CORS before reading its pixels.
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+      if (cancelled) return;
+      setWallpaperPortrait(image.naturalHeight > image.naturalWidth);
+      const color = averageColor(image, image.naturalWidth, image.naturalHeight);
+      setWallpaperTintStyle(color ? wallpaperTint(color) : null);
+    };
+    image.onerror = () => {
+      if (cancelled) return;
+      setWallpaperPortrait(false);
+      setWallpaperTintStyle(null);
+    };
+    image.src = wallpaperUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [wallpaperType, wallpaperUrl]);
+
+  function handleWallpaperVideoMetadata(event: Event) {
+    const video = event.currentTarget as HTMLVideoElement;
+    setWallpaperPortrait(video.videoHeight > video.videoWidth);
+  }
+
+  function handleWallpaperVideoFrame(event: Event) {
+    const video = event.currentTarget as HTMLVideoElement;
+    const color = averageColor(video, video.videoWidth, video.videoHeight);
+    setWallpaperTintStyle(color ? wallpaperTint(color) : null);
+  }
 
   function showToast(message: string) {
     setToast(message);
@@ -201,8 +251,42 @@ export function App() {
 
   if (!settings) return null;
 
+  const hasVideoWallpaper = wallpaperType === "video" && Boolean(wallpaperUrl);
+  const hasImageWallpaper = wallpaperType === "image" && Boolean(wallpaperUrl);
+  const hasWallpaper = hasVideoWallpaper || hasImageWallpaper;
+  const pageStyle: Record<string, string> = {};
+  if (wallpaperTintStyle) {
+    pageStyle["--shop-wash"] = wallpaperTintStyle.wash;
+    pageStyle["--shop-surface"] = wallpaperTintStyle.surface;
+  }
+  if (hasImageWallpaper) {
+    const wash = wallpaperTintStyle?.wash ?? "rgba(247, 242, 234, 0.74)";
+    pageStyle.backgroundImage = `linear-gradient(${wash}, ${wash}), url("${wallpaperUrl}")`;
+  }
+
   return (
-    <div class="page">
+    <div
+      class={`page${hasWallpaper ? " page--wallpaper" : ""}${
+        hasVideoWallpaper ? " page--wallpaper-video" : ""
+      }${hasWallpaper && wallpaperPortrait ? " page--wallpaper-vertical" : ""}`}
+      style={pageStyle}
+    >
+      {hasVideoWallpaper && (
+        <div class="page-wallpaper-layer">
+          <video
+            class="page-wallpaper-video"
+            src={wallpaperUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            crossOrigin="anonymous"
+            aria-hidden="true"
+            onLoadedMetadata={handleWallpaperVideoMetadata}
+            onLoadedData={handleWallpaperVideoFrame}
+          />
+        </div>
+      )}
       <Header settings={settings} cartCount={cartCount} onCartClick={() => setCartOpen(true)} />
 
       <main>

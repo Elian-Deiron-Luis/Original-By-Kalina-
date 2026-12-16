@@ -1,5 +1,5 @@
 import type { StoreSettings } from "../../../shared/types";
-import { IS_DEMO } from "../api";
+import { assetUrl, IS_DEMO } from "../api";
 import { IconBag } from "./Icons";
 
 interface HeaderProps {
@@ -14,9 +14,13 @@ export function Header({ settings, cartCount, onCartClick }: HeaderProps) {
       {settings.announcement && <div class="announcement">{settings.announcement}</div>}
       <div class="topbar">
         <a class="brand" href="#top" aria-label={settings.store_name}>
-          <span class="brand-mark" aria-hidden="true">
-            {settings.store_name.trim().charAt(0).toUpperCase() || "K"}
-          </span>
+          {settings.logo_url ? (
+            <img class="brand-logo" src={assetUrl(settings.logo_url)} alt="" />
+          ) : (
+            <span class="brand-mark" aria-hidden="true">
+              {settings.store_name.trim().charAt(0).toUpperCase() || "K"}
+            </span>
+          )}
           <span class="brand-text">
             <strong>{settings.store_name}</strong>
             {settings.tagline && <small>{settings.tagline}</small>}
