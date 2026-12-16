@@ -18,6 +18,7 @@ import {
 } from '../shared/storage';
 import { loadWallpaperVideo } from '../shared/video-store';
 import { averageColor, wallpaperTint, type Rgb } from '../shared/contrast';
+import { PurchaseDialog } from './purchase-dialog';
 
 type Filter = 'All' | Category;
 
@@ -45,17 +46,29 @@ function shopStyle(wallpaper: string, tint: WallpaperTint | null): JSX.CSSProper
   return style as JSX.CSSProperties;
 }
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({
+  product,
+  onBuy,
+}: {
+  product: Product;
+  onBuy: (product: Product) => void;
+}) {
   const soldOut = product.stock <= 0;
   const lowStock = !soldOut && product.stock <= product.lowStockAt;
 
   return (
     <article class="product-card">
-      <div class="product-card__media">
+      <button
+        type="button"
+        class="product-card__media"
+        onClick={() => onBuy(product)}
+        disabled={soldOut}
+        aria-label={soldOut ? `${product.name} is sold out` : `Buy ${product.name}`}
+      >
         <img src={product.image} alt={product.name} />
         {soldOut && <span class="product-card__badge">Sold out</span>}
         {lowStock && <span class="product-card__badge">Only {product.stock} left</span>}
-      </div>
+      </button>
       <div class="product-card__body">
         <div class="product-card__meta">
           <span>{product.category}</span>
@@ -75,6 +88,7 @@ export function CustomerApp() {
   const [videoPortrait, setVideoPortrait] = useState(false);
   const [imagePortrait, setImagePortrait] = useState(false);
   const [wallpaperTint, setWallpaperTint] = useState<WallpaperTint | null>(null);
+  const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null);
   const [filter, setFilter] = useState<Filter>('All');
 
   useEffect(() => {
@@ -349,7 +363,7 @@ export function CustomerApp() {
           {filteredProducts.length > 0 ? (
             <div class="shop-grid">
               {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product.id} product={product} onBuy={setPurchaseProduct} />
               ))}
             </div>
           ) : (
@@ -389,6 +403,10 @@ export function CustomerApp() {
           <p class="shop-footer__note">Catalog preview · Original By Kalina</p>
         </div>
       </footer>
+
+      {purchaseProduct && (
+        <PurchaseDialog product={purchaseProduct} onClose={() => setPurchaseProduct(null)} />
+      )}
     </div>
   );
 }

@@ -29,7 +29,7 @@ This is demo data only. There is no real account and nothing is sent to a server
 
 1. Open the customer app and the owner app in two browser tabs.
 2. In the owner app, click **Fill demo details**, then **Enter the studio**.
-3. Open **Orders** to see five demo orders. This page is read-only for now.
+3. Open **Orders** to create, edit or delete orders. Stock goes down when you save an order and comes back when you delete one.
 4. Open **Catalog**. Click **Edit** on any piece and change its name, category, price, stock, description, photo, or **Show in customer catalog** switch. Use **Upload photo** to pick a JPG, PNG or WebP from your computer, or choose one of the preset photos.
 5. Click **Save changes**. The customer tab updates by itself. Hidden pieces disappear from the customer app.
 6. In the same **Catalog** page, click **Add a piece** to create a new product. Click **Delete** on a row, then **Delete?** to confirm, to remove a piece.
@@ -37,7 +37,13 @@ This is demo data only. There is no real account and nothing is sent to a server
 8. In **Storefront** you can also change the **Customer photos** (the first two are the hero photos, extra ones show in a row below) and edit every line of **Customer words** that customers read. Check the live preview, then click **Save changes**.
 9. Use the sign-out button to leave the owner app.
 
-Customers cannot place real orders yet. The five orders on the Orders page are seeded demo data.
+### Customer checkout (demo)
+
+1. In the customer app, click any piece's photo.
+2. Choose how many you want, pick **Card** or **Cash** and read the total, then click **Continue**.
+3. If you chose **Cash**, pick the day and the place to meet. If you chose **Card**, you see the BHD account details (account `12096370019`, Stanislav Kalina, `402-2232873-0`).
+
+This checkout is a demo: nothing is charged or sent, and it does not create an owner order yet. Orders start empty; the owner creates them in the owner app.
 
 Uploaded images are resized in the browser before they are saved, so they fit in `localStorage`. A wallpaper video is saved in the browser's `IndexedDB` instead (a large file would not fit in `localStorage`). Clear the site data to return to the default logo and cream wallpaper.
 
