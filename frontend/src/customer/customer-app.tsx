@@ -66,6 +66,17 @@ function isDeliverySoon(value: string | undefined): boolean {
   return diff >= 0 && diff <= 2;
 }
 
+function whatsappHref(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+  return `https://wa.me/${digits.length === 10 ? `1${digits}` : digits}`;
+}
+
+function instagramHref(handle: string): string {
+  const clean = handle.replace(/^@/, '').trim();
+  return clean ? `https://instagram.com/${clean}` : '';
+}
+
 function tintFrom(color: Rgb | null): WallpaperTint | null {
   return color ? wallpaperTint(color) : null;
 }
@@ -544,6 +555,18 @@ export function CustomerApp({ email = '' }: { email?: string }) {
           <div class="shop-footer__brand">
             <BrandMark tone="light" logo={storefront.logo} />
             <p>{copy.footerLine}</p>
+            <div class="shop-footer__contact">
+              {copy.phone && (
+                <a href={whatsappHref(copy.phone)} target="_blank" rel="noreferrer">
+                  WhatsApp · {copy.phone}
+                </a>
+              )}
+              {copy.instagram && (
+                <a href={instagramHref(copy.instagram)} target="_blank" rel="noreferrer">
+                  Instagram · {copy.instagram}
+                </a>
+              )}
+            </div>
           </div>
           <ul class="shop-footer__categories" aria-label="Catalog categories">
             {CATEGORY_ORDER.map((category) => (

@@ -57,6 +57,8 @@ export type CustomerCopy = {
   collectionTitle: string;
   collectionNote: string;
   footerLine: string;
+  phone: string;
+  instagram: string;
 };
 
 export const DEFAULT_COPY: CustomerCopy = {
@@ -74,6 +76,8 @@ export const DEFAULT_COPY: CustomerCopy = {
   collectionTitle: 'Find your everyday pieces.',
   collectionNote: 'A small, considered edit. New pieces arrive as the studio grows.',
   footerLine: 'A considered wardrobe for every day.',
+  phone: '809-495-9620',
+  instagram: '@originalbykalina',
 };
 
 export type Storefront = {

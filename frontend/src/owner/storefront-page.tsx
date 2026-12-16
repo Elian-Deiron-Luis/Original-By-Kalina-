@@ -39,7 +39,9 @@ const COPY_FIELDS: {
   { key: 'collectionEyebrow', label: 'Collection, small line' },
   { key: 'collectionTitle', label: 'Collection title' },
   { key: 'collectionNote', label: 'Collection note', multiline: true, wide: true },
-  { key: 'footerLine', label: 'Footer line', wide: true },
+  { key: 'footerLine', label: 'Footer line' },
+  { key: 'phone', label: 'Phone / WhatsApp' },
+  { key: 'instagram', label: 'Instagram' },
 ];
 
 type PreviewTint = { wash: string; surface: string };

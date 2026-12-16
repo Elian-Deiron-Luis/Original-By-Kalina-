@@ -587,6 +587,26 @@
   background: rgba(255, 252, 247, 0.92);
 }
 
+.shop-footer__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.shop-footer__contact a {
+  color: rgba(248, 241, 232, 0.82);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shop-footer__contact a:hover {
+  color: #fff8f0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .shop-footer__categories {
   display: flex;
   flex-wrap: wrap;
