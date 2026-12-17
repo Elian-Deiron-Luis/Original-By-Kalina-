@@ -1,6 +1,13 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import {
+  IS_DEMO,
+  requestCustomerCode,
+  resendCustomerCode,
+  verifyCustomerCode,
+} from '../api';
 import { BrandMark } from '../shared/brand-mark';
 import { MailIcon } from '../shared/icons';
+import { saveCustomerAccount, saveCustomerSession } from './store';
 
 type CustomerLoginProps = {
   onContinue: (email: string) => void;
@@ -16,8 +23,10 @@ const PROVIDERS: { id: Provider; label: string; hint: string; placeholder: strin
 ];
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const CODE_MINUTES = 10;
+const CODE_MINUTES = 5;
+const RESEND_SECONDS = 60;
 
+/** Demo mode only: the code shown on screen. */
 function makeCode(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
@@ -27,21 +36,75 @@ export function CustomerLogin({ onContinue }: CustomerLoginProps) {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<Step>('email');
   const [sentCode, setSentCode] = useState('');
-  const [expiresAt, setExpiresAt] = useState(0);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const [busy, setBusy] = useState(false);
 
   const chosen = PROVIDERS.find((item) => item.id === provider) ?? PROVIDERS[1];
   const cleanEmail = email.trim().toLowerCase();
 
-  function sendCode() {
-    setSentCode(makeCode());
-    setExpiresAt(Date.now() + CODE_MINUTES * 60 * 1000);
-    setCode('');
-    setStep('code');
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  async function sendCode(kind: 'first' | 'again') {
+    if (busy) return;
     setError('');
     setInfo('');
+
+    if (IS_DEMO) {
+      setSentCode(makeCode());
+      setCode('');
+      setStep('code');
+      if (kind === 'again') setInfo('A new code was made. The old one no longer works.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result =
+        kind === 'first'
+          ? await requestCustomerCode(cleanEmail)
+          : await resendCustomerCode(cleanEmail);
+      setCode('');
+      setStep('code');
+      setCooldown(result.cooldown_seconds || RESEND_SECONDS);
+      if (kind === 'again') setInfo('A new code was sent. The old one no longer works.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'We could not send the code.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyCode() {
+    if (busy) return;
+    setError('');
+
+    if (IS_DEMO) {
+      if (code.trim() !== sentCode) {
+        setError('That code is not right. Check your email and try again.');
+        return;
+      }
+      saveCustomerAccount(cleanEmail);
+      onContinue(cleanEmail);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const session = await verifyCustomerCode(cleanEmail, code.trim());
+      saveCustomerSession(session);
+      onContinue(session.email);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That code is not right.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleSubmit(event: Event) {
@@ -56,32 +119,24 @@ export function CustomerLogin({ onContinue }: CustomerLoginProps) {
         setError('That does not look like an email. For example: you@gmail.com');
         return;
       }
-      sendCode();
+      void sendCode('first');
       return;
     }
 
-    if (!code.trim()) {
-      setError('Write the code from your email.');
+    if (!/^\d{6}$/.test(code.trim())) {
+      setError('Write the 6-digit code from your email.');
       return;
     }
-    if (Date.now() > expiresAt) {
-      setError('That code expired. Send a new one.');
-      return;
-    }
-    if (code.trim() !== sentCode) {
-      setError('That code is not right. Check your email and try again.');
-      return;
-    }
-    setError('');
-    onContinue(cleanEmail);
+    void verifyCode();
   }
 
-  function resendCode() {
-    setSentCode(makeCode());
-    setExpiresAt(Date.now() + CODE_MINUTES * 60 * 1000);
+  function useAnotherEmail() {
+    setStep('email');
     setCode('');
     setError('');
-    setInfo('A new code was made. The old one no longer works.');
+    setInfo('');
+    setSentCode('');
+    setCooldown(0);
   }
 
   return (
@@ -136,7 +191,7 @@ export function CustomerLogin({ onContinue }: CustomerLoginProps) {
             </>
           ) : (
             <>
-              <label class="shop-login__field">
+              <label class="shop-login__field shop-login__field--code">
                 <span>Verification code</span>
                 <input
                   type="text"
@@ -152,9 +207,16 @@ export function CustomerLogin({ onContinue }: CustomerLoginProps) {
                 />
               </label>
 
-              <p class="shop-login__demo-code">
-                Demo mode: no real email is sent yet. Your code is <strong>{sentCode}</strong>.
-              </p>
+              {IS_DEMO ? (
+                <p class="shop-login__demo-code">
+                  Demo mode: no real email is sent yet. Your code is <strong>{sentCode}</strong>.
+                </p>
+              ) : (
+                <p class="shop-login__expiry">
+                  The code expires after {CODE_MINUTES} minutes. Check your spam folder if you do
+                  not see it.
+                </p>
+              )}
 
               {info && <p class="shop-login__info">{info}</p>}
             </>
@@ -166,9 +228,9 @@ export function CustomerLogin({ onContinue }: CustomerLoginProps) {
             </p>
           )}
 
-          <button type="submit" class="button button--primary button--block">
+          <button type="submit" class="button button--primary button--block" disabled={busy}>
             <MailIcon />
-            {step === 'email' ? 'Send my code' : 'Verify and enter'}
+            {busy ? 'Please wait...' : step === 'email' ? 'Send my code' : 'Verify and enter'}
           </button>
         </form>
 
@@ -177,26 +239,24 @@ export function CustomerLogin({ onContinue }: CustomerLoginProps) {
             <button
               type="button"
               class="button button--ghost button--small"
-              onClick={resendCode}
+              disabled={busy || cooldown > 0}
+              onClick={() => void sendCode('again')}
             >
-              Send a new code
+              {cooldown > 0 ? `Send a new code (${cooldown}s)` : 'Send a new code'}
             </button>
             <button
               type="button"
               class="button button--ghost button--small"
-              onClick={() => {
-                setStep('email');
-                setError('');
-                setInfo('');
-              }}
+              onClick={useAnotherEmail}
             >
               Use another email
             </button>
           </div>
         ) : (
           <p class="shop-login__hint">
-            Your account is based on this email. This demo does not ask for a password and nothing
-            is sent to a server.
+            {IS_DEMO
+              ? 'Your account is based on this email. This demo does not ask for a password and nothing is sent to a server.'
+              : 'We email you a 6-digit code. No password needed.'}
           </p>
         )}
       </div>

@@ -9,6 +9,7 @@ import {
   fetchCustomerOrders,
   fetchProducts,
   fetchSettings,
+  IS_DEMO,
   placeOrder,
   updateCustomerOrderApi,
 } from "../api";
@@ -23,8 +24,54 @@ import {
 } from "../shared/demo-data";
 
 export const CUSTOMER_ACCOUNT_KEY = "original-by-kalina:customer-account";
+export const CUSTOMER_SESSION_KEY = "original-by-kalina:customer-session";
+
+export type CustomerSession = { token: string; email: string; expires_at: string };
+
+/** The saved login, only when it has not expired yet. */
+export function loadCustomerSession(): CustomerSession | null {
+  try {
+    const raw = localStorage.getItem(CUSTOMER_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CustomerSession>;
+    if (
+      typeof parsed.token !== "string" ||
+      typeof parsed.email !== "string" ||
+      typeof parsed.expires_at !== "string"
+    ) {
+      return null;
+    }
+    if (Date.parse(parsed.expires_at) <= Date.now()) return null;
+    return { token: parsed.token, email: parsed.email, expires_at: parsed.expires_at };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomerSession(session: CustomerSession): void {
+  try {
+    localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // The app still works for this visit.
+  }
+}
+
+export function clearCustomerSession(): void {
+  try {
+    localStorage.removeItem(CUSTOMER_SESSION_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+function sessionToken(): string {
+  return loadCustomerSession()?.token ?? "";
+}
 
 export function loadCustomerAccount(): string {
+  const session = loadCustomerSession();
+  if (session) return session.email;
+  if (!IS_DEMO) return "";
   try {
     const raw = localStorage.getItem(CUSTOMER_ACCOUNT_KEY);
     if (!raw) return "";
@@ -167,7 +214,7 @@ function mapOrder(order: ApiOrder): Order {
 
 export async function loadCustomerOrders(email: string): Promise<Order[]> {
   if (!email) return [];
-  const orders = await fetchCustomerOrders(email);
+  const orders = await fetchCustomerOrders(email, sessionToken());
   return orders.map(mapOrder);
 }
 
@@ -213,7 +260,7 @@ export async function placeCustomerOrder(input: CustomerOrderInput): Promise<Ord
     deliver_at: deliveryDateFor(input.payment, meetDate),
     merge_open: true,
     items: [{ product_id: productId, size: "", quantity: input.quantity }],
-  });
+  }, sessionToken());
   return mapOrder(order);
 }
 
@@ -239,7 +286,7 @@ export async function updateCustomerOrder(
     items,
     meet_at: order.payment === "cash" ? edit.meetDate : undefined,
     meet_place: order.payment === "cash" ? edit.meetPlace : undefined,
-  });
+  }, sessionToken());
   return mapOrder(updated);
 }
 

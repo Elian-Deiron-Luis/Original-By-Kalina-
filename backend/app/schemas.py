@@ -139,6 +139,28 @@ class OrderStatusIn(BaseModel):
     status: OrderStatus
 
 
+class CustomerEmailIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(min_length=3, max_length=160)
+
+
+class CustomerVerifyIn(CustomerEmailIn):
+    code: str = Field(min_length=6, max_length=6)
+
+
+class CustomerCodeOut(BaseModel):
+    ok: bool
+    cooldown_seconds: int
+    expires_in_seconds: int
+
+
+class CustomerSessionOut(BaseModel):
+    token: str
+    email: str
+    expires_at: str
+
+
 class LoginIn(BaseModel):
     password: str
 

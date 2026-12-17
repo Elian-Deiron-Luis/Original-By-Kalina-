@@ -1,13 +1,18 @@
-from fastapi.testclient import TestClient
+from types import SimpleNamespace
 
-from conftest import owner_headers
+from fastapi.testclient import TestClient
 
 
 def public_stock(client: TestClient) -> dict[int, int]:
     return {p["id"]: p["stock"] for p in client.get("/api/products").json()}
 
 
-def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
+def test_customer_orders_can_merge_lookup_and_edit(
+    client: TestClient, customer_inbox: SimpleNamespace
+) -> None:
+    session = customer_inbox.sign_in("Maria@Example.com")
+    headers = session["headers"]
+
     payload = {
         "customer_name": "Maria",
         "customer_phone": "",
@@ -20,7 +25,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
         "merge_open": True,
         "items": [{"product_id": 1, "size": "", "quantity": 1}],
     }
-    created = client.post("/api/orders", json=payload)
+    created = client.post("/api/orders", json=payload, headers=headers)
     assert created.status_code == 201
     order = created.json()
     assert order["customer_email"] == "maria@example.com"
@@ -42,6 +47,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
             "payment": "card",
             "items": [{"product_id": 2, "size": "", "quantity": 1}],
         },
+        headers=headers,
     )
     assert merged.status_code == 201
     merged_order = merged.json()
@@ -52,13 +58,20 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
     assert public_stock(client)[2] == 2
 
     # Customers can find their orders by email, any letter case.
-    found = client.get("/api/orders", params={"email": "MARIA@example.com"})
+    found = client.get(
+        "/api/orders", params={"email": "MARIA@example.com"}, headers=headers
+    )
     assert found.status_code == 200
     assert [o["code"] for o in found.json()] == [order["code"]]
-    assert client.get("/api/orders", params={"email": "other@example.com"}).json() == []
+    assert (
+        client.get(
+            "/api/orders", params={"email": "other@example.com"}, headers=headers
+        ).status_code
+        == 403
+    )
 
     # Owner sees payment and delivery details too.
-    owner_orders = client.get("/api/owner/orders", headers=owner_headers()).json()
+    owner_orders = client.get("/api/owner/orders", headers={"X-Owner-Key": "test-owner-pass"}).json()
     assert owner_orders[0]["payment"] == "cash"
     assert owner_orders[0]["meet_place"] == "The studio"
 
@@ -71,6 +84,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
             "meet_at": "2026-12-22",
             "meet_place": "Santo Domingo",
         },
+        headers=headers,
     )
     assert edited.status_code == 200
     edited_order = edited.json()
@@ -83,10 +97,12 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
     assert public_stock(client)[1] == 22
     assert public_stock(client)[2] == 3
 
-    # Another email cannot edit this order.
+    # Another signed-in email cannot edit this order.
+    intruder = customer_inbox.sign_in("intruder@example.com")
     wrong = client.patch(
         f"/api/orders/{order['id']}",
         json={"email": "intruder@example.com", "items": [{"product_id": 1, "quantity": 1}]},
+        headers=intruder["headers"],
     )
     assert wrong.status_code == 403
 
@@ -94,10 +110,11 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
     client.patch(
         f"/api/owner/orders/{order['id']}/status",
         json={"status": "preparing"},
-        headers=owner_headers(),
+        headers={"X-Owner-Key": "test-owner-pass"},
     )
     locked = client.patch(
         f"/api/orders/{order['id']}",
         json={"email": "maria@example.com", "items": [{"product_id": 1, "quantity": 1}]},
+        headers=headers,
     )
     assert locked.status_code == 400

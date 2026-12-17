@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from .customer_auth import require_customer
 from .database import get_db
 from .models import Order, OrderItem, Product, StoreSettings, now_iso
 from .schemas import CustomerOrderUpdate, OrderCreateIn, OrderOut, ProductOut, SettingsOut
@@ -125,9 +126,12 @@ def normalize_email(value: str) -> str:
 @router.get("/orders", response_model=list[OrderOut])
 def customer_orders(
     email: str = Query(min_length=3, max_length=160),
+    customer: str = Depends(require_customer),
     db: Session = Depends(get_db),
 ) -> list[OrderOut]:
     clean = normalize_email(email)
+    if clean != customer:
+        raise HTTPException(status_code=403, detail="This email is not signed in.")
     stmt = (
         select(Order)
         .where(func.lower(Order.customer_email) == clean)
@@ -137,7 +141,11 @@ def customer_orders(
 
 
 @router.post("/orders", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
-def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> OrderOut:
+def create_order(
+    payload: OrderCreateIn,
+    customer: str = Depends(require_customer),
+    db: Session = Depends(get_db),
+) -> OrderOut:
     # Group repeated product + size lines together.
     grouped: dict[tuple[int, str], int] = {}
     for line in payload.items:
@@ -147,6 +155,8 @@ def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> Order
     settings = get_settings_or_create(db)
     stamp = now_iso()
     email = normalize_email(payload.customer_email)
+    if email != customer:
+        raise HTTPException(status_code=403, detail="This email is not signed in.")
 
     open_order: Order | None = None
     if payload.merge_open and email:
@@ -274,15 +284,20 @@ def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> Order
 
 @router.patch("/orders/{order_id}", response_model=OrderOut)
 def update_customer_order(
-    order_id: int, payload: CustomerOrderUpdate, db: Session = Depends(get_db)
+    order_id: int,
+    payload: CustomerOrderUpdate,
+    customer: str = Depends(require_customer),
+    db: Session = Depends(get_db),
 ) -> OrderOut:
     order = db.get(Order, order_id)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found.")
     if order.status != "new":
         raise HTTPException(status_code=400, detail="This order can no longer be changed.")
-    if normalize_email(order.customer_email) != normalize_email(payload.email):
+    if normalize_email(order.customer_email) != customer:
         raise HTTPException(status_code=403, detail="This order belongs to another email.")
+    if normalize_email(payload.email) != customer:
+        raise HTTPException(status_code=403, detail="This email is not signed in.")
 
     before: dict[int, int] = {}
     for item in order.items:

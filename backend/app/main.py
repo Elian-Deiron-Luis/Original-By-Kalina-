@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import EXTRA_ORIGINS, IS_PRODUCTION
 from .database import Base, SessionLocal, engine
+from .routes_customer import router as customer_router
 from .routes_owner import router as owner_router
 from .routes_public import router as public_router
 from .seed import seed_if_empty
@@ -33,6 +34,7 @@ app.add_middleware(
 )
 
 app.include_router(public_router, prefix="/api")
+app.include_router(customer_router, prefix="/api/customer")
 app.include_router(owner_router, prefix="/api/owner")
 
 

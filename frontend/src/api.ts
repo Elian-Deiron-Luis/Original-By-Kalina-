@@ -65,23 +65,74 @@ export async function fetchProducts(): Promise<Product[]> {
   return request<Product[]>("/api/products");
 }
 
-export async function placeOrder(input: OrderCreateInput): Promise<Order> {
+export async function placeOrder(input: OrderCreateInput, token = ""): Promise<Order> {
   if (IS_DEMO) return demo.demoCreateOrder(input);
-  return request<Order>("/api/orders", { method: "POST", body: JSON.stringify(input) });
+  return request<Order>("/api/orders", {
+    method: "POST",
+    body: JSON.stringify(input),
+    headers: authHeaders(token),
+  });
 }
 
-export async function fetchCustomerOrders(email: string): Promise<Order[]> {
+export async function fetchCustomerOrders(email: string, token = ""): Promise<Order[]> {
   if (IS_DEMO) return demo.demoCustomerOrders(email);
-  return request<Order[]>(`/api/orders?email=${encodeURIComponent(email)}`);
+  return request<Order[]>(`/api/orders?email=${encodeURIComponent(email)}`, {
+    headers: authHeaders(token),
+  });
 }
 
 export async function updateCustomerOrderApi(
   id: number,
   input: CustomerOrderUpdateInput,
+  token = "",
 ): Promise<Order> {
   if (IS_DEMO) return demo.demoUpdateCustomerOrder(id, input);
   return request<Order>(`/api/orders/${id}`, {
     method: "PATCH",
     body: JSON.stringify(input),
+    headers: authHeaders(token),
+  });
+}
+
+function authHeaders(token: string): Record<string, string> {
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export type CustomerCodeResponse = {
+  ok: boolean;
+  cooldown_seconds: number;
+  expires_in_seconds: number;
+};
+
+export type CustomerSessionResponse = {
+  token: string;
+  email: string;
+  expires_at: string;
+};
+
+/** Ask the backend to email a 6-digit code. */
+export async function requestCustomerCode(email: string): Promise<CustomerCodeResponse> {
+  return request<CustomerCodeResponse>("/api/customer/register", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Ask for a new code (the backend enforces the 60 second cooldown). */
+export async function resendCustomerCode(email: string): Promise<CustomerCodeResponse> {
+  return request<CustomerCodeResponse>("/api/customer/resend", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Check the code and get a session token. */
+export async function verifyCustomerCode(
+  email: string,
+  code: string,
+): Promise<CustomerSessionResponse> {
+  return request<CustomerSessionResponse>("/api/customer/verify", {
+    method: "POST",
+    body: JSON.stringify({ email, code }),
   });
 }

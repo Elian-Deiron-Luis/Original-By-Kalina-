@@ -116,7 +116,10 @@ def test_owner_edits_storefront_settings(client: TestClient) -> None:
     assert invalid.status_code == 422
 
 
-def test_customer_order_appears_for_owner_and_changes_stock(client: TestClient) -> None:
+def test_customer_order_appears_for_owner_and_changes_stock(
+    client: TestClient, customer_inbox
+) -> None:
+    headers = customer_inbox.sign_in("ana@example.com")["headers"]
     before = {p["id"]: p for p in client.get("/api/products").json()}
     tee = before[1]  # Kalina Signature Tee, $28.00, stock 24
     assert tee["stock"] == 24
@@ -128,7 +131,7 @@ def test_customer_order_appears_for_owner_and_changes_stock(client: TestClient) 
         "note": "Gift wrap please",
         "items": [{"product_id": 1, "size": "M", "quantity": 2}],
     }
-    created = client.post("/api/orders", json=order_payload)
+    created = client.post("/api/orders", json=order_payload, headers=headers)
     assert created.status_code == 201
     order = created.json()
     assert order["code"].startswith("OBK-")
@@ -182,42 +185,52 @@ def test_customer_order_appears_for_owner_and_changes_stock(client: TestClient) 
     assert stats["revenue_cents"] == 6300
 
 
-def test_free_shipping_threshold(client: TestClient) -> None:
+def test_free_shipping_threshold(client: TestClient, customer_inbox) -> None:
+    headers = customer_inbox.sign_in("sam@example.com")["headers"]
     payload = {
         "customer_name": "Sam",
         "customer_phone": "123",
+        "customer_email": "sam@example.com",
         "items": [{"product_id": 5, "size": "38", "quantity": 1}],
     }
-    order = client.post("/api/orders", json=payload).json()
+    order = client.post("/api/orders", json=payload, headers=headers).json()
     assert order["subtotal_cents"] == 9500
     assert order["shipping_cents"] == 0
     assert order["total_cents"] == 9500
 
 
-def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
-    base = {"customer_name": "Ana", "customer_phone": "123"}
+def test_order_validation_does_not_touch_stock(client: TestClient, customer_inbox) -> None:
+    headers = customer_inbox.sign_in("validator@example.com")["headers"]
+    base = {"customer_name": "Ana", "customer_phone": "123", "customer_email": "validator@example.com"}
 
-    assert client.post("/api/orders", json={**base, "items": []}).status_code == 422
+    assert client.post("/api/orders", json={**base, "items": []}, headers=headers).status_code == 422
     assert (
         client.post(
             "/api/orders",
             json={"customer_phone": "123", "items": [{"product_id": 1, "size": "M", "quantity": 1}]},
+            headers=headers,
         ).status_code
         == 422
     )
     unknown = client.post(
-        "/api/orders", json={**base, "items": [{"product_id": 999, "size": "M", "quantity": 1}]}
+        "/api/orders",
+        json={**base, "items": [{"product_id": 999, "size": "M", "quantity": 1}]},
+        headers=headers,
     )
     assert unknown.status_code == 400
 
     wrong_size = client.post(
-        "/api/orders", json={**base, "items": [{"product_id": 1, "size": "XXL", "quantity": 1}]}
+        "/api/orders",
+        json={**base, "items": [{"product_id": 1, "size": "XXL", "quantity": 1}]},
+        headers=headers,
     )
     assert wrong_size.status_code == 400
 
     # City Leather Loafers has stock 2; asking for 3 must fail without changing stock
     too_many = client.post(
-        "/api/orders", json={**base, "items": [{"product_id": 6, "size": "37", "quantity": 3}]}
+        "/api/orders",
+        json={**base, "items": [{"product_id": 6, "size": "37", "quantity": 3}]},
+        headers=headers,
     )
     assert too_many.status_code == 400
     assert {p["id"]: p for p in client.get("/api/products").json()}[6]["stock"] == 2
@@ -232,6 +245,7 @@ def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
                 {"product_id": 6, "size": "37", "quantity": 2},
             ],
         },
+        headers=headers,
     )
     assert mixed.status_code == 201
     stock = {p["id"]: p["stock"] for p in client.get("/api/products").json()}

@@ -74,7 +74,7 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 ## How to test the main flow
 
 1. Open the customer catalog and the owner studio.
-2. In the customer catalog, enter any email (or use Gmail / Apple), press **Send my code**, type the 6-digit demo code shown and enter the shop.
+2. In the customer catalog, enter your email (or use Gmail / Apple) and press **Send my code**. Demo mode shows the 6-digit code on screen; with the backend running it arrives by email (see **Customer accounts** below). Type it and enter the shop.
 3. In the owner studio, open **Storefront** and change the store name, announcement, logo, hero photo, wallpaper (photo or video) or any of the **customer words**. Save.
 4. Go back to the customer catalog and press refresh (F5). The new text, hero photo, video wallpaper and contrast colors appear.
 5. In the customer catalog, click a product, write your name, choose **Card (BHD bank transfer)** or **Cash (meet in person)**, pick the meet-up date and place, and confirm. Note the order code (`OBK-XXXXXX`).
@@ -90,7 +90,7 @@ cd backend
 uv run pytest
 ```
 
-Covers: public catalog, owner protection, product create/update/delete reflected in the customer catalog, storefront settings, order creation, stock changes, free shipping, cancel/restock, customer order lookup/edit by email, cash meet-up details and validation.
+Covers: public catalog, owner protection, product create/update/delete reflected in the customer catalog, storefront settings, order creation, stock changes, free shipping, cancel/restock, customer order lookup/edit by email, cash meet-up details, validation, and the email-code account flow (code hashing, 5-minute expiry, single use, attempts, resend cooldown, rate limits).
 
 Build check for both frontends (also type-checks TypeScript):
 
@@ -105,8 +105,11 @@ Public (customer app):
 - `GET /api/products?category=&q=` — visible products (featured first)
 - `GET /api/settings` — storefront settings
 - `GET /api/wallpaper`, `GET /api/logo`, `GET /api/hero-image` — the uploaded background, logo and hero photo
-- `POST /api/orders` — place an order (name, payment, cash meet-up date/place, delivery date; validates stock, decreases stock, merges into the open `new` order for the same email)
-- `GET /api/orders?email=` — the customer's orders by email
+- `POST /api/customer/register` — email a 6-digit code to open an account
+- `POST /api/customer/resend` — email a new code (60 second cooldown, hourly limits)
+- `POST /api/customer/verify` — check the code, get a session token
+- `POST /api/orders` — place an order (needs `Authorization: Bearer <token>`; name, payment, cash meet-up date/place, delivery date; validates stock, decreases stock, merges into the open `new` order for the same email)
+- `GET /api/orders?email=` — the customer's orders by email (same token, email must match)
 - `PATCH /api/orders/{id}` — customer edits items and meet-up details while the order is still `new`
 - `GET /api/health`
 
@@ -130,12 +133,33 @@ Names only are in `.env.example` files. Copy to `.env` / `.env.local` and never 
 | `backend/.env.example` | `DATABASE_URL_UNPOOLED` | Neon direct URL, used only by migrations |
 | `backend/.env.example` | `ENVIRONMENT` | `production` switches the app to Neon |
 | `backend/.env.example` | `OWNER_PASSWORD` | Owner passcode. Local default `kalina-demo` |
+| `backend/.env.example` | `RESEND_API_KEY` | Resend key for customer verification emails |
+| `backend/.env.example` | `FROM_EMAIL` | Sender, like `Original By Kalina <codes@yourdomain.com>` |
 | `backend/.env.example` | `FRONTEND_ORIGINS` | Extra allowed CORS origins, comma separated |
 | `frontend/.env.example` | `VITE_API_URL` | Backend URL (dev default `http://localhost:8000`) |
 | `frontend/.env.example` | `VITE_DEMO_MODE` | `true` forces localStorage demo mode |
 | `owner/.env.example` | `VITE_API_URL` | Backend URL |
 | `owner/.env.example` | `VITE_DEMO_MODE` | `true` forces localStorage demo mode |
 | `owner/.env.example` | `VITE_CATALOG_URL` | Link to the customer app shown in the sidebar |
+
+## Customer accounts (email verification)
+
+The customer app is passwordless: the customer writes an email, the backend emails a **6-digit code**, and the code opens a session.
+
+- Codes are random (`secrets`), stored **hashed** (PBKDF2 + salt), expire after **5 minutes**, allow **5 tries**, and work once.
+- A new code replaces the old one. Sending is limited to one code per **60 seconds** and a few per hour per email and per connection.
+- Sessions last 30 days. Order routes require `Authorization: Bearer <token>` and the email in the request must match the session.
+- The owner app is unchanged: it still uses the owner passcode.
+
+To send real emails with Resend:
+
+1. Create a free account at [resend.com](https://resend.com) and verify your account.
+2. Add your domain under **Domains** (for example `originalbykalina.com`). Resend shows DNS records (SPF, DKIM, and a DMARC suggestion). Add them in the place where your domain's DNS lives, then press **Verify** in Resend. Without a verified domain, Resend only sends to your own account email.
+3. Create an **API key** under **API Keys** (sending permission).
+4. Set `RESEND_API_KEY` and `FROM_EMAIL` (for example `Original By Kalina <codes@originalbykalina.com>`) in `backend/.env` for local work, and in the Vercel backend project for production.
+5. Redeploy the backend after changing environment variables.
+
+In demo mode (`npm run demo`) the code is still shown on screen and no email is sent.
 
 ## Database migrations
 
@@ -144,7 +168,7 @@ cd backend
 uv run alembic upgrade head
 ```
 
-`0001_initial` creates `products`, `store_settings`, `orders` and `order_items`. `0005_customer_orders` adds payment and delivery details (`payment`, `meet_at`, `meet_place`, `deliver_at`) to orders. On startup the app also calls `create_all` and seeds demo data if the tables are empty, which makes local development easy.
+`0001_initial` creates `products`, `store_settings`, `orders` and `order_items`. `0005_customer_orders` adds payment and delivery details (`payment`, `meet_at`, `meet_place`, `deliver_at`) to orders. `0006_product_image_text` makes `products.image_url` a `TEXT` column so long image data fits. `0007_customer_accounts` adds `customer_accounts`, `email_codes` and `customer_sessions` for the email-code login. On startup in development the app also calls `create_all` and seeds demo data if the tables are empty, which makes local development easy.
 
 ## Shortcuts (Make)
 
