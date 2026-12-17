@@ -98,6 +98,22 @@ function authHeaders(token: string): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/** Delete one of the customer's own new orders. */
+export async function deleteCustomerOrderApi(
+  id: number,
+  email: string,
+  token = "",
+): Promise<void> {
+  if (IS_DEMO) {
+    demo.demoDeleteCustomerOrder(id, email);
+    return;
+  }
+  await request<void>(`/api/orders/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+}
+
 export type CustomerCodeResponse = {
   ok: boolean;
   cooldown_seconds: number;

@@ -575,3 +575,34 @@ export function demoUpdateOrderStatus(id: number, status: OrderStatus): Order {
   saveDemo(data);
   return cloneOrder(order);
 }
+
+export function demoDeleteCustomerOrder(id: number, email: string): void {
+  const data = loadDemo();
+  const order = data.orders.find((o) => o.id === id);
+  if (!order) throw new Error("Order not found.");
+  if (order.customer_email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+    throw new Error("This order belongs to another email.");
+  }
+  if (order.status !== "new") throw new Error("This order can no longer be changed.");
+  for (const item of order.items) {
+    const product = data.products.find((p) => p.id === item.product_id);
+    if (product) product.stock += item.quantity;
+  }
+  data.orders = data.orders.filter((o) => o.id !== id);
+  saveDemo(data);
+}
+
+export function demoDeleteOwnerOrder(id: number): void {
+  const data = loadDemo();
+  const order = data.orders.find((o) => o.id === id);
+  if (!order) throw new Error("Order not found.");
+  // Stock comes back only when the pieces never left the shop.
+  if (order.status === "new" || order.status === "preparing") {
+    for (const item of order.items) {
+      const product = data.products.find((p) => p.id === item.product_id);
+      if (product) product.stock += item.quantity;
+    }
+  }
+  data.orders = data.orders.filter((o) => o.id !== id);
+  saveDemo(data);
+}

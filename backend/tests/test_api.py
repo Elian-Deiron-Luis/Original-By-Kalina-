@@ -264,3 +264,55 @@ def test_product_not_found_and_validation(client: TestClient) -> None:
         headers=owner_headers(),
     )
     assert bad.status_code == 422
+
+
+def test_owner_delete_order_returns_stock_only_when_still_in_shop(
+    client: TestClient, customer_inbox
+) -> None:
+    headers = customer_inbox.sign_in("delete-me@example.com")["headers"]
+
+    def stock() -> int:
+        return {p["id"]: p["stock"] for p in client.get("/api/products").json()}[1]
+
+    def make_order() -> dict:
+        return client.post(
+            "/api/orders",
+            json={
+                "customer_name": "Delete me",
+                "customer_email": "delete-me@example.com",
+                "items": [{"product_id": 1, "size": "", "quantity": 2}],
+            },
+            headers=headers,
+        ).json()
+
+    # A new order gives the stock back when deleted.
+    first = make_order()
+    assert stock() == 22
+    assert (
+        client.delete(f"/api/owner/orders/{first['id']}", headers=owner_headers()).status_code
+        == 204
+    )
+    assert stock() == 24
+
+    # A delivered order keeps its stock out of the catalog.
+    second = make_order()
+    client.patch(
+        f"/api/owner/orders/{second['id']}/status",
+        json={"status": "delivered"},
+        headers=owner_headers(),
+    )
+    client.delete(f"/api/owner/orders/{second['id']}", headers=owner_headers())
+    assert stock() == 22
+
+    # A cancelled order already got its stock back, so deleting changes nothing.
+    third = make_order()
+    client.patch(
+        f"/api/owner/orders/{third['id']}/status",
+        json={"status": "cancelled"},
+        headers=owner_headers(),
+    )
+    assert stock() == 22
+    client.delete(f"/api/owner/orders/{third['id']}", headers=owner_headers())
+    assert stock() == 22
+
+    assert client.get("/api/owner/orders", headers=owner_headers()).json() == []

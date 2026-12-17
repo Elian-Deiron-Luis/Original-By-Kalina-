@@ -6,6 +6,7 @@ import type {
 } from "../../../shared/types";
 import {
   assetUrl,
+  deleteCustomerOrderApi,
   fetchCustomerOrders,
   fetchProducts,
   fetchSettings,
@@ -288,6 +289,11 @@ export async function updateCustomerOrder(
     meet_place: order.payment === "cash" ? edit.meetPlace : undefined,
   }, sessionToken());
   return mapOrder(updated);
+}
+
+export async function deleteCustomerOrder(order: Order, email: string): Promise<void> {
+  if (!order.backendId) return;
+  await deleteCustomerOrderApi(order.backendId, email, sessionToken());
 }
 
 export { DEFAULT_STOREFRONT };

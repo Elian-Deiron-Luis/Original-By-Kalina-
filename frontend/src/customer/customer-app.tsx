@@ -13,9 +13,10 @@ import {
   type Storefront,
 } from '../shared/demo-data';
 import { BrandMark } from '../shared/brand-mark';
-import { ArrowDownIcon, BellIcon, SparkleIcon } from '../shared/icons';
+import { ArrowDownIcon, BellIcon, SparkleIcon, TrashIcon } from '../shared/icons';
 import { averageColor, wallpaperTint, type Rgb } from '../shared/contrast';
 import {
+  deleteCustomerOrder,
   loadCustomerOrders,
   loadShop,
   placeCustomerOrder,
@@ -140,6 +141,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
   const [wallpaperTint, setWallpaperTint] = useState<WallpaperTint | null>(null);
   const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [ordersError, setOrdersError] = useState('');
   const [filter, setFilter] = useState<Filter>('All');
 
   const reload = useCallback(async () => {
@@ -298,6 +300,17 @@ export function CustomerApp({ email = '' }: { email?: string }) {
     const updated = await updateCustomerOrder(editingOrder, email, edit);
     if (updated) await reload();
     return updated;
+  }
+
+  async function handleDeleteOrder(order: Order) {
+    if (!window.confirm(`Delete order ${order.id}? This cannot be undone.`)) return;
+    setOrdersError('');
+    try {
+      await deleteCustomerOrder(order, email);
+      await reload();
+    } catch (err) {
+      setOrdersError(err instanceof Error ? err.message : 'Could not delete the order.');
+    }
   }
 
   if (loading) {
@@ -520,6 +533,12 @@ export function CustomerApp({ email = '' }: { email?: string }) {
               </p>
             </div>
 
+            {ordersError && (
+              <p class="shop-orders__error" role="alert">
+                {ordersError}
+              </p>
+            )}
+
             {myOrders.length === 0 ? (
               <p class="shop-orders__empty">
                 No orders yet. Click a piece above to order it.
@@ -557,13 +576,23 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                         <div class="customer-order__foot-right">
                           <strong>{formatMoney(order.total)}</strong>
                           {order.status === 'new' && (
-                            <button
-                              type="button"
-                              class="button button--ghost button--small"
-                              onClick={() => setEditingOrder(order)}
-                            >
-                              Edit order
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                class="button button--ghost button--small"
+                                onClick={() => setEditingOrder(order)}
+                              >
+                                Edit order
+                              </button>
+                              <button
+                                type="button"
+                                class="button button--ghost button--small"
+                                aria-label={`Delete order ${order.id}`}
+                                onClick={() => void handleDeleteOrder(order)}
+                              >
+                                <TrashIcon />
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>

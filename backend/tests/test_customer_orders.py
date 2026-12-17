@@ -2,6 +2,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+from conftest import owner_headers
+
 
 def public_stock(client: TestClient) -> dict[int, int]:
     return {p["id"]: p["stock"] for p in client.get("/api/products").json()}
@@ -118,3 +120,68 @@ def test_customer_orders_can_merge_lookup_and_edit(
         headers=headers,
     )
     assert locked.status_code == 400
+
+
+def test_customer_can_swap_a_piece_and_delete_a_new_order(
+    client: TestClient, customer_inbox: SimpleNamespace
+) -> None:
+    headers = customer_inbox.sign_in("swap@example.com")["headers"]
+    created = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Swap",
+            "customer_email": "swap@example.com",
+            "items": [{"product_id": 1, "size": "", "quantity": 2}],
+        },
+        headers=headers,
+    )
+    order = created.json()
+    assert public_stock(client)[1] == 22
+
+    # Change the piece: 2 shirts become 1 pair of shoes.
+    swapped = client.patch(
+        f"/api/orders/{order['id']}",
+        json={"email": "swap@example.com", "items": [{"product_id": 2, "quantity": 1}]},
+        headers=headers,
+    )
+    assert swapped.status_code == 200
+    assert [(i["product_id"], i["quantity"]) for i in swapped.json()["items"]] == [(2, 1)]
+    assert public_stock(client)[1] == 24
+    assert public_stock(client)[2] == 2
+
+    # Deleting gives the stock back and removes the order.
+    assert client.delete(f"/api/orders/{order['id']}", headers=headers).status_code == 204
+    assert public_stock(client)[2] == 3
+    assert (
+        client.get(
+            "/api/orders", params={"email": "swap@example.com"}, headers=headers
+        ).json()
+        == []
+    )
+    assert client.delete(f"/api/orders/{order['id']}", headers=headers).status_code == 404
+
+
+def test_customer_cannot_delete_a_locked_or_foreign_order(
+    client: TestClient, customer_inbox: SimpleNamespace
+) -> None:
+    headers = customer_inbox.sign_in("locked@example.com")["headers"]
+    order = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Locked",
+            "customer_email": "locked@example.com",
+            "items": [{"product_id": 1, "size": "", "quantity": 1}],
+        },
+        headers=headers,
+    ).json()
+
+    other = customer_inbox.sign_in("other@example.com")["headers"]
+    assert client.delete(f"/api/orders/{order['id']}", headers=other).status_code == 403
+
+    client.patch(
+        f"/api/owner/orders/{order['id']}/status",
+        json={"status": "preparing"},
+        headers=owner_headers(),
+    )
+    assert client.delete(f"/api/orders/{order['id']}", headers=headers).status_code == 400
+

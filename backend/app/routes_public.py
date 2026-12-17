@@ -376,3 +376,30 @@ def update_customer_order(
     db.commit()
     db.refresh(order)
     return order_out(order)
+
+
+@router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_customer_order(
+    order_id: int,
+    customer: str = Depends(require_customer),
+    db: Session = Depends(get_db),
+) -> Response:
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if normalize_email(order.customer_email) != customer:
+        raise HTTPException(status_code=403, detail="This order belongs to another email.")
+    if order.status != "new":
+        raise HTTPException(status_code=400, detail="This order can no longer be changed.")
+
+    # The pieces go back to the catalog.
+    for item in order.items:
+        if item.product_id is not None:
+            product = db.get(Product, item.product_id)
+            if product is not None:
+                product.stock += item.quantity
+                product.updated_at = now_iso()
+
+    db.delete(order)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

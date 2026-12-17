@@ -7,7 +7,7 @@ import {
   type Order,
   type OrderStatus,
 } from "../../../shared/types";
-import { setOrderStatus } from "../api";
+import { deleteOrder, setOrderStatus } from "../api";
 
 interface OrdersPanelProps {
   ownerKey: string;
@@ -21,6 +21,7 @@ type Filter = OrderStatus | "all";
 export function OrdersPanel({ ownerKey, orders, currencySymbol, onRefresh }: OrdersPanelProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   const counts = useMemo(() => {
@@ -45,6 +46,20 @@ export function OrdersPanel({ ownerKey, orders, currencySymbol, onRefresh }: Ord
       setError(err instanceof Error ? err.message : "Could not update the order.");
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function removeOrder(order: Order) {
+    if (!window.confirm(`Delete order ${order.code}? This cannot be undone.`)) return;
+    setError("");
+    setDeletingId(order.id);
+    try {
+      await deleteOrder(ownerKey, order.id);
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the order.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -171,6 +186,14 @@ export function OrdersPanel({ ownerKey, orders, currencySymbol, onRefresh }: Ord
                   </select>
                 </label>
                 {updatingId === order.id && <span class="muted-note">Saving...</span>}
+                <button
+                  type="button"
+                  class="btn btn-small btn-danger"
+                  disabled={deletingId === order.id}
+                  onClick={() => void removeOrder(order)}
+                >
+                  {deletingId === order.id ? "Deleting..." : "Delete order"}
+                </button>
                 {order.status === "cancelled" && (
                   <span class="muted-note">Stock was returned to the catalog.</span>
                 )}

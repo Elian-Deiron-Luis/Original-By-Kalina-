@@ -78,8 +78,8 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 3. In the owner studio, open **Storefront** and change the store name, announcement, logo, hero photo, wallpaper (photo or video) or any of the **customer words**. Save.
 4. Go back to the customer catalog and press refresh (F5). The new text, hero photo, video wallpaper and contrast colors appear.
 5. In the customer catalog, click a product, write your name, choose **Card (BHD bank transfer)** or **Cash (meet in person)**, pick the meet-up date and place, and confirm. Note the order code (`OBK-XXXXXX`).
-6. In **My orders**, see your order, the delivery reminder, and use **Edit order** to change the quantity or meet-up while the status is still **New**.
-7. In the owner studio, open **Orders**. The order is there with the customer name, items, payment, meet-up date/place, delivery date and total. Change the status to **Preparing** or **Delivered** (after that, the customer can no longer edit it).
+6. In **My orders**, see your order, the delivery reminder, and use **Edit order** to change the quantity, swap a piece for another one, or delete the order while the status is still **New**.
+7. In the owner studio, open **Orders**. The order is there with the customer name, items, payment, meet-up date/place, delivery date and total. Change the status to **Preparing** or **Delivered** (after that, the customer can no longer edit it), or press **Delete order** to remove it.
 8. In the owner studio, open **Products** and edit a price or hide a product. Refresh the customer catalog to see the change.
 9. Try opening http://localhost:8000/api/owner/orders in the browser: it returns `401 Owner login required`, because only the owner app has the passcode.
 
@@ -110,7 +110,8 @@ Public (customer app):
 - `POST /api/customer/verify` — check the code, get a session token
 - `POST /api/orders` — place an order (needs `Authorization: Bearer <token>`; name, payment, cash meet-up date/place, delivery date; validates stock, decreases stock, merges into the open `new` order for the same email)
 - `GET /api/orders?email=` — the customer's orders by email (same token, email must match)
-- `PATCH /api/orders/{id}` — customer edits items and meet-up details while the order is still `new`
+- `PATCH /api/orders/{id}` — customer edits items and meet-up details while the order is still `new` (a piece can be swapped for another one)
+- `DELETE /api/orders/{id}` — customer deletes their own `new` order; the stock returns
 - `GET /api/health`
 
 Owner only (need `X-Owner-Key` header, obtained by logging in with the passcode):
@@ -118,10 +119,10 @@ Owner only (need `X-Owner-Key` header, obtained by logging in with the passcode)
 - `POST /api/owner/login`
 - `GET /api/owner/products`, `POST /api/owner/products`, `PUT /api/owner/products/{id}`, `DELETE /api/owner/products/{id}`
 - `GET /api/owner/settings`, `PUT /api/owner/settings`
-- `GET /api/owner/orders`, `PATCH /api/owner/orders/{id}/status`
+- `GET /api/owner/orders`, `PATCH /api/owner/orders/{id}/status`, `DELETE /api/owner/orders/{id}`
 - `GET /api/owner/stats`
 
-Order statuses: `new`, `preparing`, `shipped`, `delivered`, `cancelled`. Cancelling returns stock to the catalog; reopening takes it again.
+Order statuses: `new`, `preparing`, `shipped`, `delivered`, `cancelled`. Cancelling returns stock to the catalog; reopening takes it again. Deleting an order also returns stock, except for orders that were shipped/delivered (the pieces left the shop) or already cancelled (stock came back before).
 
 ## Environment variables
 

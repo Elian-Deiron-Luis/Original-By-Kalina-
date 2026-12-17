@@ -68,6 +68,12 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
       return;
     }
 
+    const ids = clean.map((item) => item.productId);
+    if (new Set(ids).size !== ids.length) {
+      setError('You picked the same piece twice. Remove one of them.');
+      return;
+    }
+
     const tooMuch = clean.find((item) => item.quantity > availableFor(item.productId));
     if (tooMuch) {
       const name = products.find((entry) => entry.id === tooMuch.productId)?.name ?? 'this piece';
@@ -121,7 +127,7 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
 
         <div class="purchase-body">
           <p class="purchase-note">
-            Change how many you want, or remove a piece. Stock is updated when you save.
+            Change the piece or how many you want, or remove it. Stock is updated when you save.
           </p>
 
           <div class="order-edit-list">
@@ -131,10 +137,47 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
               const name = product?.name ?? oldLine?.name ?? 'Removed piece';
               const price = product?.price ?? oldLine?.unitPrice ?? 0;
               const available = availableFor(item.productId);
+              const usedElsewhere = new Set(
+                items
+                  .filter((_, itemIndex) => itemIndex !== index)
+                  .map((entry) => entry.productId),
+              );
+              const options = products.map((entry) => ({
+                id: entry.id,
+                name: entry.name,
+                disabled: entry.id !== item.productId && usedElsewhere.has(entry.id),
+              }));
+              if (item.productId && !options.some((entry) => entry.id === item.productId)) {
+                options.unshift({
+                  id: item.productId,
+                  name: oldLine?.name ?? 'Current piece',
+                  disabled: false,
+                });
+              }
               return (
                 <div class="order-edit-row" key={`${item.productId}-${index}`}>
                   <div class="order-edit-row__copy">
-                    <strong>{name}</strong>
+                    <label class="order-edit-row__product">
+                      <span class="sr-only">Piece for line {index + 1}</span>
+                      <select
+                        value={item.productId}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          setItems((current) =>
+                            current.map((entry, itemIndex) =>
+                              itemIndex === index ? { ...entry, productId: value } : entry,
+                            ),
+                          );
+                          setError('');
+                        }}
+                      >
+                        {options.map((option) => (
+                          <option key={option.id} value={option.id} disabled={option.disabled}>
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <span>
                       {formatMoney(price)} each · {available} available
                     </span>
