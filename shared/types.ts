@@ -1,20 +1,24 @@
 export type Category =
   | "tshirt"
   | "shirt"
-  | "shoes"
-  | "caps"
   | "shorts"
+  | "pants"
+  | "sneakers"
+  | "shoes"
   | "flipflops"
-  | "hand_luggage";
+  | "handbags"
+  | "caps";
 
 export const CATEGORIES: { id: Category; label: string }[] = [
-  { id: "tshirt", label: "T-Shirts" },
   { id: "shirt", label: "Shirts" },
-  { id: "shoes", label: "Shoes" },
-  { id: "caps", label: "Caps" },
+  { id: "tshirt", label: "T-Shirts" },
   { id: "shorts", label: "Shorts" },
+  { id: "pants", label: "Pants" },
+  { id: "sneakers", label: "Sneakers" },
+  { id: "shoes", label: "Shoes" },
   { id: "flipflops", label: "Flip-flops" },
-  { id: "hand_luggage", label: "Hand luggage" },
+  { id: "handbags", label: "Handbags" },
+  { id: "caps", label: "Caps" },
 ];
 
 export function categoryLabel(category: string): string {

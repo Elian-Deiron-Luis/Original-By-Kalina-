@@ -63,11 +63,13 @@ export function clearCustomerAccount(): void {
 
 function categoryLabel(category: string): Category {
   if (category === "shirt") return "Shirts";
-  if (category === "shoes") return "Shoes";
-  if (category === "caps") return "Caps";
   if (category === "shorts") return "Shorts";
+  if (category === "pants") return "Pants";
+  if (category === "sneakers") return "Sneakers";
+  if (category === "shoes") return "Shoes";
   if (category === "flipflops") return "Flip-flops";
-  if (category === "hand_luggage") return "Hand luggage";
+  if (category === "handbags") return "Handbags";
+  if (category === "caps") return "Caps";
   return "T-shirts";
 }
 

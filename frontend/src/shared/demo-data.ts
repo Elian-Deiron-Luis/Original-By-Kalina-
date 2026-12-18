@@ -1,11 +1,13 @@
 export type Category =
   | 'Shirts'
   | 'T-shirts'
-  | 'Shoes'
-  | 'Caps'
   | 'Shorts'
+  | 'Pants'
+  | 'Sneakers'
+  | 'Shoes'
   | 'Flip-flops'
-  | 'Hand luggage';
+  | 'Handbags'
+  | 'Caps';
 
 export type Product = {
   id: string;
@@ -75,7 +77,7 @@ export const DEFAULT_COPY: CustomerCopy = {
   heroEyebrow: 'Original By Kalina · The catalog',
   heroTitle: 'Pieces you’ll reach for, again and again.',
   heroLead:
-    'Shirts, t-shirts, shoes, caps, shorts, flip-flops and hand luggage chosen for slow mornings, long days and everything in between.',
+    'Shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps chosen for slow mornings, long days and everything in between.',
   heroCta: 'Explore the collection',
   heroNote: '{count} pieces in the edit',
   heroTagLabel: 'This season',
@@ -109,11 +111,13 @@ export const DEFAULT_STOREFRONT: Storefront = {
 export const CATEGORY_ORDER: Category[] = [
   'Shirts',
   'T-shirts',
-  'Shoes',
-  'Caps',
   'Shorts',
+  'Pants',
+  'Sneakers',
+  'Shoes',
   'Flip-flops',
-  'Hand luggage',
+  'Handbags',
+  'Caps',
 ];
 
 export function sortOrdersNewestFirst(orders: Order[]): Order[] {

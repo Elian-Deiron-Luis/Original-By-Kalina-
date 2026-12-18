@@ -18,11 +18,13 @@ router = APIRouter()
 VALID_CATEGORIES = {
     "tshirt",
     "shirt",
-    "shoes",
-    "caps",
     "shorts",
+    "pants",
+    "sneakers",
+    "shoes",
     "flipflops",
-    "hand_luggage",
+    "handbags",
+    "caps",
 }
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
