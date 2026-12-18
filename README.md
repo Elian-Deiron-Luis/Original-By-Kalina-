@@ -4,7 +4,7 @@ Clothing shop app with **two separate apps** and one shared backend:
 
 | App | Folder | Who uses it | What it does |
 | --- | --- | --- | --- |
-| **Customer catalog** | `frontend/` | Customers | Sign in with email (demo code), see the studio hero with video wallpaper and contrast colors, browse shirts, t-shirts and shoes, buy a piece (card or cash meet-up), and edit or follow up on their own orders. Read-only: customers can never edit the shop. |
+| **Customer catalog** | `frontend/` | Customers | Sign in with email (demo code), see the studio hero with video wallpaper and contrast colors, browse shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps, buy a piece (card or cash meet-up), and edit or follow up on their own orders. Read-only: customers can never edit the shop. |
 | **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products, edit everything customers see on the storefront, and see + manage every customer order (payment, meet-up day/place, delivery date). |
 | **API** | `backend/` | Both apps | FastAPI + SQLAlchemy + Alembic. SQLite in development, Neon Postgres in production. |
 
@@ -33,7 +33,7 @@ uv sync
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-The first start creates `backend/original_kalina.db` and fills it with 8 demo products. API docs: http://localhost:8000/docs
+The first start creates `backend/original_kalina.db` and fills it with 12 demo products. API docs: http://localhost:8000/docs
 
 **Terminal 2 — customer catalog**
 
@@ -80,7 +80,7 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 5. In the customer catalog, click a product, write your name, choose **Card (BHD bank transfer)** or **Cash (meet in person)**, pick the meet-up date and place, and confirm. Note the order code (`OBK-XXXXXX`).
 6. In **My orders**, see your order, the delivery reminder, and use **Edit order** to change the quantity or meet-up while the status is still **New**.
 7. In the owner studio, open **Orders**. The order is there with the customer name, items, payment, meet-up date/place, delivery date and total. Change the status to **Preparing** or **Delivered** (after that, the customer can no longer edit it).
-8. In the owner studio, open **Products** and edit a price or hide a product. Refresh the customer catalog to see the change.
+8. In the owner studio, open **Products**. Add a product and pick its category (Shirts, T-Shirts, Shorts, Pants, Sneakers, Shoes, Flip-flops, Handbags or Caps). Edit a price or hide a product. Refresh the customer catalog to see the change.
 9. Try opening http://localhost:8000/api/owner/orders in the browser: it returns `401 Owner login required`, because only the owner app has the passcode.
 
 ## Tests
@@ -90,7 +90,7 @@ cd backend
 uv run pytest
 ```
 
-Covers: public catalog, owner protection, product create/update/delete reflected in the customer catalog, storefront settings, order creation, stock changes, free shipping, cancel/restock, customer order lookup/edit by email, cash meet-up details and validation.
+Covers: public catalog (including category filters), owner protection, product create/update/delete reflected in the customer catalog, storefront settings, order creation, stock changes, free shipping, cancel/restock, customer order lookup/edit by email, cash meet-up details and validation.
 
 Build check for both frontends (also type-checks TypeScript):
 

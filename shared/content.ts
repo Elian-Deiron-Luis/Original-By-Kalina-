@@ -18,7 +18,7 @@ export interface CustomerContent {
 export const DEFAULT_CONTENT: CustomerContent = {
   hero_eyebrow: "{store} · New season",
   hero_text:
-    "T-shirts, shirts and shoes picked with care. Pick your size, add to your cart and send your order in a few clicks.",
+    "T-shirts, shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps picked with care. Pick your size, add to your cart and send your order in a few clicks.",
   hero_cta_primary: "Shop the catalog",
   hero_cta_secondary: "Contact the shop",
   hero_points: "Small batches\nEasy ordering\nEasy delivery to your door",
