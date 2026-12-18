@@ -34,7 +34,7 @@ export interface CustomerContent {
 export const DEFAULT_CONTENT: CustomerContent = {
   hero_eyebrow: "{store} · New season",
   hero_text:
-    "T-shirts, shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps picked with care. Pick your size, add to your cart and send your order in a few clicks.",
+    "T-shirts, shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and men's caps picked with care. Pick your size, add to your cart and send your order in a few clicks.",
   hero_cta_primary: "Shop the catalog",
   hero_cta_secondary: "Contact the shop",
   hero_points: "Small batches\nEasy ordering\nEasy delivery to your door",
@@ -55,7 +55,7 @@ export const DEFAULT_CONTENT: CustomerContent = {
     "La selección del estudio ya está aquí — piezas pensadas para vestir todos los días.",
   hero_eyebrow_es: "{store} · Nueva temporada",
   hero_text_es:
-    "Camisetas, camisas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras elegidas con cuidado. Elige tu talla, añádelo al carrito y envía tu pedido en unos pocos clics.",
+    "Camisetas, camisas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras de hombre elegidas con cuidado. Elige tu talla, añádelo al carrito y envía tu pedido en unos pocos clics.",
   hero_cta_primary_es: "Ver el catálogo",
   hero_cta_secondary_es: "Contactar a la tienda",
   hero_points_es: "Lotes pequeños\nPedidos fáciles\nEntrega fácil a tu puerta",

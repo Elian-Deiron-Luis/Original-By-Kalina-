@@ -34,7 +34,7 @@ const en = {
     Shoes: 'Shoes',
     'Flip-flops': 'Flip-flops',
     Handbags: 'Handbags',
-    Caps: 'Caps',
+    Caps: "Men's Caps",
   } as Record<Category, string>,
   status: {
     new: 'New',
@@ -234,7 +234,7 @@ const es: typeof en = {
     Shoes: 'zapatos',
     'Flip-flops': 'chancletas',
     Handbags: 'carteras',
-    Caps: 'gorras',
+    Caps: 'gorras de hombre',
   },
   status: {
     new: 'Nuevo',

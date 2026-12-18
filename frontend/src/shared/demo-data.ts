@@ -77,7 +77,7 @@ export const DEFAULT_COPY: CustomerCopy = {
   heroEyebrow: 'Original By Kalina · The catalog',
   heroTitle: 'Pieces you’ll reach for, again and again.',
   heroLead:
-    'Shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps chosen for slow mornings, long days and everything in between.',
+    'Shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and men’s caps chosen for slow mornings, long days and everything in between.',
   heroCta: 'Explore the collection',
   heroNote: '{count} pieces in the edit',
   heroTagLabel: 'This season',
@@ -96,7 +96,7 @@ export const DEFAULT_COPY_ES: CustomerCopy = {
   heroEyebrow: 'Original By Kalina · El catálogo',
   heroTitle: 'Piezas que usarás una y otra vez.',
   heroLead:
-    'Camisas, camisetas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras elegidas para mañanas tranquilas, días largos y todo lo que pasa entre medio.',
+    'Camisas, camisetas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras de hombre elegidas para mañanas tranquilas, días largos y todo lo que pasa entre medio.',
   heroCta: 'Explorar la colección',
   heroNote: '{count} piezas en la selección',
   heroTagLabel: 'Esta temporada',
