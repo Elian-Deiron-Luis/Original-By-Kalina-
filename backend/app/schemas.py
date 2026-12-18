@@ -18,7 +18,7 @@ class ProductIn(BaseModel):
     stock: int = Field(ge=0, le=1_000_000)
     sizes: list[str] = Field(default_factory=list)
     colors: list[str] = Field(default_factory=list)
-    image_url: str = Field(default="", max_length=500)
+    image_url: str = Field(default="", max_length=4_000_000)
     featured: bool = False
     active: bool = True
 

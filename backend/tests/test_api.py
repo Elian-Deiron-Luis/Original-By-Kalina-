@@ -122,6 +122,16 @@ def test_owner_can_add_products_in_new_categories(client: TestClient) -> None:
     )
     assert bad.status_code == 422
 
+    # A product photo chosen from the owner's computer is sent as a data URL.
+    photo = "data:image/png;base64,iVBORw0KGgo="
+    created = client.post(
+        "/api/owner/products",
+        json=new_product(name="Photo Tee", image_url=photo),
+        headers=owner_headers(),
+    )
+    assert created.status_code == 201
+    assert created.json()["image_url"] == photo
+
 
 def test_owner_edits_storefront_settings(client: TestClient) -> None:
     payload = {
