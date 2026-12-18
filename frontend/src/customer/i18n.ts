@@ -160,6 +160,19 @@ const en = {
     nameError: 'Write your name, so the owner knows who ordered.',
     quantityLabel: 'How many do you want?',
     quantityError: 'Choose how many pieces you want.',
+    sizeLabel: 'Size',
+    colorLabel: 'Color',
+    chooseSize: 'Choose a size',
+    chooseColor: 'Choose a color',
+    noSizes: 'No sizes available yet',
+    noColors: 'No colors available yet',
+    sizeError: 'Choose a size first.',
+    colorError: 'Choose a color first.',
+    notReady: 'This piece is not ready to order yet.',
+    notReadyNote:
+      'The owner still needs to add the available sizes and colors. Check back soon.',
+    variant: (size: string, color: string) =>
+      [size ? `Size ${size}` : '', color ? `Color ${color}` : ''].filter(Boolean).join(' · '),
     stockLeft: (count: number) =>
       count === 1 ? 'Only 1 left in stock' : `Only ${count} left in stock`,
     stockError: (count: number) =>
@@ -193,13 +206,14 @@ const en = {
     summaryCash: (
       quantity: number,
       name: string,
+      variant: string,
       total: string,
       date: string,
       place: string,
     ) =>
-      `You chose ${quantity} × ${name} for ${total}, to pay in cash on ${date} at ${place}.`,
-    summaryCard: (quantity: number, name: string, total: string) =>
-      `You chose ${quantity} × ${name} for ${total}, to pay by card to the BHD account.`,
+      `You chose ${quantity} × ${name}${variant ? ` (${variant})` : ''} for ${total}, to pay in cash on ${date} at ${place}.`,
+    summaryCard: (quantity: number, name: string, variant: string, total: string) =>
+      `You chose ${quantity} × ${name}${variant ? ` (${variant})` : ''} for ${total}, to pay by card to the BHD account.`,
     demoNote:
       'The order is saved for the owner. No payment was taken online. If you order more pieces, they are added to this order until the owner starts packing it.',
     backToCatalog: 'Back to the catalog',
@@ -212,6 +226,10 @@ const en = {
     eachAvailable: (price: string, available: number) =>
       `${price} each · ${available} available`,
     quantityAria: (name: string) => `Quantity for ${name}`,
+    sizeAria: (name: string) => `Size for ${name}`,
+    colorAria: (name: string) => `Color for ${name}`,
+    sizeError: (name: string) => `Choose a size for ${name}.`,
+    colorError: (name: string) => `Choose a color for ${name}.`,
     removeAria: (name: string) => `Remove ${name}`,
     meetDate: 'Date',
     meetPlace: 'Place',
@@ -363,6 +381,19 @@ const es: typeof en = {
     nameError: 'Escribe tu nombre para que el dueño sepa quién hizo el pedido.',
     quantityLabel: '¿Cuántas quieres?',
     quantityError: 'Elige cuántas piezas quieres.',
+    sizeLabel: 'Talla',
+    colorLabel: 'Color',
+    chooseSize: 'Elige una talla',
+    chooseColor: 'Elige un color',
+    noSizes: 'Aún no hay tallas disponibles',
+    noColors: 'Aún no hay colores disponibles',
+    sizeError: 'Elige primero una talla.',
+    colorError: 'Elige primero un color.',
+    notReady: 'Esta pieza aún no está lista para pedirse.',
+    notReadyNote:
+      'El dueño todavía necesita agregar las tallas y colores disponibles. Vuelve pronto.',
+    variant: (size: string, color: string) =>
+      [size ? `Talla ${size}` : '', color ? `Color ${color}` : ''].filter(Boolean).join(' · '),
     stockLeft: (count: number) =>
       count === 1 ? 'Solo queda 1 en stock' : `Solo quedan ${count} en stock`,
     stockError: (count: number) =>
@@ -397,13 +428,14 @@ const es: typeof en = {
     summaryCash: (
       quantity: number,
       name: string,
+      variant: string,
       total: string,
       date: string,
       place: string,
     ) =>
-      `Elegiste ${quantity} × ${name} por ${total}, para pagar en efectivo el ${date} en ${place}.`,
-    summaryCard: (quantity: number, name: string, total: string) =>
-      `Elegiste ${quantity} × ${name} por ${total}, para pagar con tarjeta a la cuenta BHD.`,
+      `Elegiste ${quantity} × ${name}${variant ? ` (${variant})` : ''} por ${total}, para pagar en efectivo el ${date} en ${place}.`,
+    summaryCard: (quantity: number, name: string, variant: string, total: string) =>
+      `Elegiste ${quantity} × ${name}${variant ? ` (${variant})` : ''} por ${total}, para pagar con tarjeta a la cuenta BHD.`,
     demoNote:
       'El pedido se guarda para el dueño. No se cobró ningún pago en línea. Si pides más piezas, se añaden a este pedido hasta que el dueño empiece a empacarlo.',
     backToCatalog: 'Volver al catálogo',
@@ -416,6 +448,10 @@ const es: typeof en = {
     eachAvailable: (price: string, available: number) =>
       `${price} c/u · ${available} disponibles`,
     quantityAria: (name: string) => `Cantidad de ${name}`,
+    sizeAria: (name: string) => `Talla de ${name}`,
+    colorAria: (name: string) => `Color de ${name}`,
+    sizeError: (name: string) => `Elige una talla para ${name}.`,
+    colorError: (name: string) => `Elige un color para ${name}.`,
     removeAria: (name: string) => `Eliminar ${name}`,
     meetDate: 'Fecha',
     meetPlace: 'Lugar',
@@ -456,5 +492,27 @@ const SERVER_ERRORS_ES: Record<string, string> = {
 
 export function localizeError(message: string, lang: Lang): string {
   if (lang !== 'es') return message;
+  const patterns: { pattern: RegExp; make: (match: RegExpMatchArray) => string }[] = [
+    {
+      pattern: /^Please choose a size for (.+)\.$/,
+      make: (match) => `Elige una talla para ${match[1]}.`,
+    },
+    {
+      pattern: /^Please choose a color for (.+)\.$/,
+      make: (match) => `Elige un color para ${match[1]}.`,
+    },
+    {
+      pattern: /^Size (.+?) is not available for (.+)\.$/,
+      make: (match) => `La talla ${match[1]} no está disponible para ${match[2]}.`,
+    },
+    {
+      pattern: /^Color (.+?) is not available for (.+)\.$/,
+      make: (match) => `El color ${match[1]} no está disponible para ${match[2]}.`,
+    },
+  ];
+  for (const { pattern, make } of patterns) {
+    const match = message.match(pattern);
+    if (match) return make(match);
+  }
   return SERVER_ERRORS_ES[message] ?? message;
 }

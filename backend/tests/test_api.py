@@ -169,7 +169,7 @@ def test_customer_order_appears_for_owner_and_changes_stock(client: TestClient) 
         "customer_phone": "+34 600 111 222",
         "customer_email": "ana@example.com",
         "note": "Gift wrap please",
-        "items": [{"product_id": 1, "size": "M", "quantity": 2}],
+        "items": [{"product_id": 1, "size": "M", "color": "Cream", "quantity": 2}],
     }
     created = client.post("/api/orders", json=order_payload)
     assert created.status_code == 201
@@ -180,6 +180,8 @@ def test_customer_order_appears_for_owner_and_changes_stock(client: TestClient) 
     assert order["shipping_cents"] == 700
     assert order["total_cents"] == 6300
     assert order["items"][0]["name"] == "Kalina Signature Tee"
+    assert order["items"][0]["size"] == "M"
+    assert order["items"][0]["color"] == "Cream"
     assert order["items"][0]["quantity"] == 2
 
     # stock went down for customers
@@ -254,9 +256,28 @@ def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
     assert unknown.status_code == 400
 
     wrong_size = client.post(
-        "/api/orders", json={**base, "items": [{"product_id": 1, "size": "XXL", "quantity": 1}]}
+        "/api/orders",
+        json={
+            **base,
+            "items": [{"product_id": 1, "size": "XXL", "color": "Cream", "quantity": 1}],
+        },
     )
     assert wrong_size.status_code == 400
+
+    missing_color = client.post(
+        "/api/orders", json={**base, "items": [{"product_id": 1, "size": "M", "quantity": 1}]}
+    )
+    assert missing_color.status_code == 400
+
+    wrong_color = client.post(
+        "/api/orders",
+        json={
+            **base,
+            "items": [{"product_id": 1, "size": "M", "color": "Neon", "quantity": 1}],
+        },
+    )
+    assert wrong_color.status_code == 400
+    assert {p["id"]: p for p in client.get("/api/products").json()}[1]["stock"] == 24
 
     # City Leather Loafers has stock 2; asking for 3 must fail without changing stock
     too_many = client.post(
@@ -271,7 +292,7 @@ def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
         json={
             **base,
             "items": [
-                {"product_id": 1, "size": "M", "quantity": 1},
+                {"product_id": 1, "size": "M", "color": "Cream", "quantity": 1},
                 {"product_id": 6, "size": "37", "quantity": 2},
             ],
         },
@@ -280,6 +301,98 @@ def test_order_validation_does_not_touch_stock(client: TestClient) -> None:
     stock = {p["id"]: p["stock"] for p in client.get("/api/products").json()}
     assert stock[1] == 23
     assert stock[6] == 0
+
+
+def test_shirt_orders_require_owner_sizes_and_colors(client: TestClient) -> None:
+    base = {"customer_name": "Ana", "customer_phone": "123"}
+
+    # Owner must configure at least one size and one color for Shirts/T-Shirts.
+    assert (
+        client.post(
+            "/api/owner/products",
+            json=new_product(colors=[]),
+            headers=owner_headers(),
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/owner/products",
+            json=new_product(sizes=[]),
+            headers=owner_headers(),
+        ).status_code
+        == 422
+    )
+
+    # Other categories do not need sizes or colors.
+    cap = client.post(
+        "/api/owner/products",
+        json=new_product(name="Plain Cap", category="caps", sizes=[], colors=[]),
+        headers=owner_headers(),
+    )
+    assert cap.status_code == 201
+
+    # Owner sets the colors for a Shirt; customers only see and order those.
+    shirt = client.post(
+        "/api/owner/products",
+        json=new_product(name="Studio Shirt", category="shirt", sizes=["S", "M"], colors=["Cream", "Black"]),
+        headers=owner_headers(),
+    )
+    assert shirt.status_code == 201
+    shirt_id = shirt.json()["id"]
+    assert shirt.json()["colors"] == ["Cream", "Black"]
+
+    updated = client.put(
+        f"/api/owner/products/{shirt_id}",
+        json=new_product(name="Studio Shirt", category="shirt", sizes=["S", "M"], colors=["Cream", "Sage"]),
+        headers=owner_headers(),
+    )
+    assert updated.status_code == 200
+    assert updated.json()["colors"] == ["Cream", "Sage"]
+    public_shirt = next(
+        p for p in client.get("/api/products").json() if p["id"] == shirt_id
+    )
+    assert public_shirt["colors"] == ["Cream", "Sage"]
+
+    missing_size = client.post(
+        "/api/orders",
+        json={
+            **base,
+            "items": [{"product_id": shirt_id, "size": "", "color": "Sage", "quantity": 1}],
+        },
+    )
+    assert missing_size.status_code == 400
+
+    missing_color = client.post(
+        "/api/orders",
+        json={
+            **base,
+            "items": [{"product_id": shirt_id, "size": "M", "color": "", "quantity": 1}],
+        },
+    )
+    assert missing_color.status_code == 400
+
+    old_color = client.post(
+        "/api/orders",
+        json={
+            **base,
+            "items": [{"product_id": shirt_id, "size": "M", "color": "Black", "quantity": 1}],
+        },
+    )
+    assert old_color.status_code == 400
+
+    ordered = client.post(
+        "/api/orders",
+        json={
+            **base,
+            "items": [{"product_id": shirt_id, "size": "M", "color": "Sage", "quantity": 1}],
+        },
+    )
+    assert ordered.status_code == 201
+    item = ordered.json()["items"][0]
+    assert (item["size"], item["color"]) == ("M", "Sage")
+    stock = {p["id"]: p["stock"] for p in client.get("/api/products").json()}
+    assert stock[shirt_id] == 4
 
 
 def test_product_not_found_and_validation(client: TestClient) -> None:
@@ -293,3 +406,65 @@ def test_product_not_found_and_validation(client: TestClient) -> None:
         headers=owner_headers(),
     )
     assert bad.status_code == 422
+
+def test_orders_keep_size_and_color_lines_apart(client: TestClient) -> None:
+    created = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Ana",
+            "customer_phone": "123",
+            "customer_email": "ana@example.com",
+            "items": [
+                {"product_id": 1, "size": "M", "color": "Cream", "quantity": 1},
+                {"product_id": 1, "size": "M", "color": "Cream", "quantity": 2},
+                {"product_id": 1, "size": "L", "color": "Black", "quantity": 1},
+            ],
+        },
+    )
+    assert created.status_code == 201
+    order = created.json()
+    lines = sorted(
+        (i["size"], i["color"], i["quantity"]) for i in order["items"]
+    )
+    assert lines == [("L", "Black", 1), ("M", "Cream", 3)]
+    assert {p["id"]: p["stock"] for p in client.get("/api/products").json()}[1] == 20
+
+    # Editing keeps size and color, and can change them.
+    edited = client.patch(
+        f"/api/orders/{order['id']}",
+        json={
+            "email": "ana@example.com",
+            "items": [
+                {"product_id": 1, "size": "M", "color": "Cream", "quantity": 1},
+                {"product_id": 1, "size": "XL", "color": "Terracotta", "quantity": 2},
+            ],
+        },
+    )
+    assert edited.status_code == 200
+    edited_lines = sorted(
+        (i["size"], i["color"], i["quantity"]) for i in edited.json()["items"]
+    )
+    assert edited_lines == [("M", "Cream", 1), ("XL", "Terracotta", 2)]
+    assert {p["id"]: p["stock"] for p in client.get("/api/products").json()}[1] == 21
+
+    # An unavailable color on edit fails and leaves stock alone.
+    bad = client.patch(
+        f"/api/orders/{order['id']}",
+        json={
+            "email": "ana@example.com",
+            "items": [{"product_id": 1, "size": "M", "color": "Purple", "quantity": 1}],
+        },
+    )
+    assert bad.status_code == 400
+    assert {p["id"]: p["stock"] for p in client.get("/api/products").json()}[1] == 21
+
+    # Missing size on edit also fails for a T-Shirt.
+    bad_size = client.patch(
+        f"/api/orders/{order['id']}",
+        json={
+            "email": "ana@example.com",
+            "items": [{"product_id": 1, "size": "", "color": "Cream", "quantity": 1}],
+        },
+    )
+    assert bad_size.status_code == 400
+    assert {p["id"]: p["stock"] for p in client.get("/api/products").json()}[1] == 21

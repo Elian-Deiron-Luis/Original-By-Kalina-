@@ -68,6 +68,7 @@ def order_item_out(item: OrderItem) -> OrderItemOut:
         name=item.name,
         category=item.category,
         size=item.size,
+        color=item.color,
         unit_price_cents=item.unit_price_cents,
         quantity=item.quantity,
     )

@@ -18,7 +18,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
         "meet_place": "The studio",
         "deliver_at": "2026-12-20",
         "merge_open": True,
-        "items": [{"product_id": 1, "size": "", "quantity": 1}],
+        "items": [{"product_id": 1, "size": "M", "color": "Cream", "quantity": 1}],
     }
     created = client.post("/api/orders", json=payload)
     assert created.status_code == 201
@@ -31,7 +31,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
     assert order["subtotal_cents"] == 2800
     assert order["shipping_cents"] == 700
     assert order["total_cents"] == 3500
-    assert order["items"][0]["size"] == ""
+    assert (order["items"][0]["size"], order["items"][0]["color"]) == ("M", "Cream")
     assert public_stock(client)[1] == 23
 
     # A second piece with the same email is added to the open order.
@@ -40,7 +40,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
         json={
             **payload,
             "payment": "card",
-            "items": [{"product_id": 2, "size": "", "quantity": 1}],
+            "items": [{"product_id": 2, "size": "S", "color": "Sage", "quantity": 1}],
         },
     )
     assert merged.status_code == 201
@@ -67,14 +67,17 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
         f"/api/orders/{order['id']}",
         json={
             "email": "maria@example.com",
-            "items": [{"product_id": 1, "quantity": 2}],
+            "items": [{"product_id": 1, "quantity": 2, "size": "M", "color": "Cream"}],
             "meet_at": "2026-12-22",
             "meet_place": "Santo Domingo",
         },
     )
     assert edited.status_code == 200
     edited_order = edited.json()
-    assert [(i["product_id"], i["quantity"]) for i in edited_order["items"]] == [(1, 2)]
+    assert [
+        (i["product_id"], i["quantity"], i["size"], i["color"])
+        for i in edited_order["items"]
+    ] == [(1, 2, "M", "Cream")]
     assert edited_order["subtotal_cents"] == 5600
     assert edited_order["total_cents"] == 6300
     assert edited_order["meet_at"] == "2026-12-22"
@@ -86,7 +89,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
     # Another email cannot edit this order.
     wrong = client.patch(
         f"/api/orders/{order['id']}",
-        json={"email": "intruder@example.com", "items": [{"product_id": 1, "quantity": 1}]},
+        json={"email": "intruder@example.com", "items": [{"product_id": 1, "quantity": 1, "size": "M", "color": "Cream"}]},
     )
     assert wrong.status_code == 403
 
@@ -98,7 +101,7 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
     )
     locked = client.patch(
         f"/api/orders/{order['id']}",
-        json={"email": "maria@example.com", "items": [{"product_id": 1, "quantity": 1}]},
+        json={"email": "maria@example.com", "items": [{"product_id": 1, "quantity": 1, "size": "M", "color": "Cream"}]},
     )
     assert locked.status_code == 400
 
@@ -108,7 +111,7 @@ def test_customer_can_delete_own_new_order_only(client: TestClient) -> None:
         "customer_name": "Maria",
         "customer_phone": "",
         "customer_email": "maria@example.com",
-        "items": [{"product_id": 1, "size": "", "quantity": 2}],
+        "items": [{"product_id": 1, "size": "M", "color": "Cream", "quantity": 2}],
     }
     order = client.post("/api/orders", json=base).json()
     assert public_stock(client)[1] == 22
@@ -155,7 +158,7 @@ def test_owner_can_delete_orders_with_stock_rules(client: TestClient) -> None:
         "customer_name": "Ana",
         "customer_phone": "123",
         "customer_email": "ana@example.com",
-        "items": [{"product_id": 1, "size": "", "quantity": 2}],
+        "items": [{"product_id": 1, "size": "M", "color": "Cream", "quantity": 2}],
     }
 
     # Preparing: pieces never left the shop, so stock comes back.

@@ -91,6 +91,7 @@ class OrderItem(Base):
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     category: Mapped[str] = mapped_column(String(20), default="")
     size: Mapped[str] = mapped_column(String(20), default="")
+    color: Mapped[str] = mapped_column(String(60), default="")
     unit_price_cents: Mapped[int] = mapped_column(Integer, default=0)
     quantity: Mapped[int] = mapped_column(Integer, default=1)
 

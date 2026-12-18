@@ -89,6 +89,8 @@ function mapProduct(product: ApiProduct, settings: StoreSettings): Product {
     details,
     published:
       product.active && (settings.show_out_of_stock || product.stock > 0),
+    sizes: product.sizes,
+    colors: product.colors,
   };
 }
 
@@ -195,6 +197,8 @@ function mapOrder(order: ApiOrder): Order {
       name: item.name,
       quantity: item.quantity,
       unitPrice: item.unit_price_cents / 100,
+      size: item.size || undefined,
+      color: item.color || undefined,
     })),
     total: order.total_cents / 100,
     customerEmail: order.customer_email,
@@ -214,6 +218,8 @@ export async function loadCustomerOrders(email: string): Promise<Order[]> {
 export type CustomerOrderInput = {
   productId: string;
   quantity: number;
+  size?: string;
+  color?: string;
   payment: "card" | "cash";
   email: string;
   customerName: string;
@@ -252,13 +258,20 @@ export async function placeCustomerOrder(input: CustomerOrderInput): Promise<Ord
     meet_place: meetPlace,
     deliver_at: deliveryDateFor(input.payment, meetDate),
     merge_open: true,
-    items: [{ product_id: productId, size: "", quantity: input.quantity }],
+    items: [
+      {
+        product_id: productId,
+        size: input.size ?? "",
+        color: input.color ?? "",
+        quantity: input.quantity,
+      },
+    ],
   });
   return mapOrder(order);
 }
 
 export type CustomerOrderEdit = {
-  items: { productId: string; quantity: number }[];
+  items: { productId: string; quantity: number; size?: string; color?: string }[];
   meetDate?: string;
   meetPlace?: string;
 };
@@ -270,7 +283,12 @@ export async function updateCustomerOrder(
 ): Promise<Order | null> {
   if (!order.backendId) return null;
   const items = edit.items
-    .map((item) => ({ product_id: Number(item.productId), quantity: item.quantity }))
+    .map((item) => ({
+      product_id: Number(item.productId),
+      quantity: item.quantity,
+      size: item.size ?? "",
+      color: item.color ?? "",
+    }))
     .filter((item) => Number.isFinite(item.product_id) && item.product_id > 0);
   if (items.length === 0) return null;
 

@@ -4,8 +4,8 @@ Clothing shop app with **two separate apps** and one shared backend:
 
 | App | Folder | Who uses it | What it does |
 | --- | --- | --- | --- |
-| **Customer catalog** | `frontend/` | Customers | Sign in with email (demo code), see the studio hero with video wallpaper and contrast colors, switch between **English and Español**, browse shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and men's caps, buy a piece (card or cash meet-up), and edit, delete or follow up on their own orders. Read-only: customers can never edit the shop. |
-| **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products (choose a product photo from the computer), edit everything customers see on the storefront (including the Spanish words), and see, update or delete every customer order (payment, meet-up day/place, delivery date). |
+| **Customer catalog** | `frontend/` | Customers | Sign in with email (demo code), see the studio hero with video wallpaper and contrast colors, switch between **English and Español**, browse shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and men's caps, choose an available size and color for Shirts and T-Shirts, buy a piece (card or cash meet-up), and edit, delete or follow up on their own orders. Read-only: customers can never edit the shop. |
+| **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products (choose a product photo from the computer; set the available sizes and colors for each Shirt or T-Shirt model), edit everything customers see on the storefront (including the Spanish words), and see, update or delete every customer order (payment, meet-up day/place, delivery date). |
 | **API** | `backend/` | Both apps | FastAPI + SQLAlchemy + Alembic. SQLite in development, Neon Postgres in production. |
 
 The owner app edits the customer app. Customers do not get any edit tools, and the API rejects edit requests without the owner passcode.
@@ -78,10 +78,10 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 3. Press the **ES / EN** button in the customer header (or the login card) to switch between English and Español. In Spanish, the category names are Camisas, Camisetas, Shorts, Pantalones, Tenis, Zapatos, Chancletas, Carteras and Gorras de Hombre.
 4. In the owner studio, open **Storefront** and change the store name, announcement, logo, hero photo, wallpaper (photo or video) or any of the **customer words** (English and **Spanish words**). Save.
 5. Go back to the customer catalog and press refresh (F5). The new text, hero photo, video wallpaper and contrast colors appear. The language choice is saved in the browser.
-5. In the customer catalog, click a product, write your name, choose **Card (BHD bank transfer)** or **Cash (meet in person)**, pick the meet-up date and place, and confirm. Note the order code (`OBK-XXXXXX`). Card payments show the BHD bank details again on the confirmation screen.
-6. In **My orders**, see your order, the delivery reminder, and use **Edit order** to change the quantity or meet-up while the status is still **New**. Use **Delete order** to remove it; the pieces go back to the catalog. Card orders also have **Bank details** to open the BHD account information again any time (Spanish: **Datos bancarios**).
-7. In the owner studio, open **Orders**. The order is there with the customer name, items, payment, meet-up date/place, delivery date and total. Change the status to **Preparing** or **Delivered** (after that, the customer can no longer edit or delete it). Use **Delete order** to remove any order; stock goes back for **New** and **Preparing** orders only.
-8. In the owner studio, open **Products**. Add a product and pick its category (Shirts, T-Shirts, Shorts, Pants, Sneakers, Shoes, Flip-Flops, Handbags or Men's Caps). In Spanish those show as Camisas, Camisetas, Shorts, Pantalones, Tenis, Zapatos, Chancletas, Carteras and Gorras de Hombre. Use **Choose image** to pick a product photo from your computer (up to 2 MB), or paste an image URL. Edit a price or hide a product. Refresh the customer catalog to see the change.
+5. In the customer catalog, click a product. For a T-Shirt or Shirt, choose a size and a color from the options the owner set for that model (the order button stays off if the owner has not added sizes and colors yet). Write your name, choose **Card (BHD bank transfer)** or **Cash (meet in person)**, pick the meet-up date and place, and confirm. Note the order code (`OBK-XXXXXX`). The summary shows the chosen size and color. Card payments show the BHD bank details again on the confirmation screen.
+6. In **My orders**, see your order (including size and color for Shirts and T-Shirts), the delivery reminder, and use **Edit order** to change the quantity, size, color or meet-up while the status is still **New**. Use **Delete order** to remove it; the pieces go back to the catalog. Card orders also have **Bank details** to open the BHD account information again any time (Spanish: **Datos bancarios**).
+7. In the owner studio, open **Orders**. The order is there with the customer name, items (with size and color), payment, meet-up date/place, delivery date and total. Change the status to **Preparing** or **Delivered** (after that, the customer can no longer edit or delete it). Use **Delete order** to remove any order; stock goes back for **New** and **Preparing** orders only.
+8. In the owner studio, open **Products**. Add a product and pick its category (Shirts, T-Shirts, Shorts, Pants, Sneakers, Shoes, Flip-Flops, Handbags or Men's Caps). In Spanish those show as Camisas, Camisetas, Shorts, Pantalones, Tenis, Zapatos, Chancletas, Carteras and Gorras de Hombre. Use **Choose image** to pick a product photo from your computer (up to 2 MB), or paste an image URL. For **Shirts** and **T-Shirts**, write the available sizes and available colors (comma separated); at least one of each is required, and customers can only choose those colors and sizes. Edit a price or hide a product. Refresh the customer catalog to see the change.
 9. Try opening http://localhost:8000/api/owner/orders in the browser: it returns `401 Owner login required`, because only the owner app has the passcode.
 
 ## Tests
@@ -91,7 +91,7 @@ cd backend
 uv run pytest
 ```
 
-Covers: public catalog (including category filters), owner protection, product create/update/delete reflected in the customer catalog, product photos saved as data URLs, storefront settings, order creation, stock changes, free shipping, cancel/restock, customer order lookup/edit/delete by email, owner order delete with stock rules, cash meet-up details and validation.
+Covers: public catalog (including category filters), owner protection, product create/update/delete reflected in the customer catalog, product photos saved as data URLs, storefront settings, order creation, stock changes, free shipping, cancel/restock, customer order lookup/edit/delete by email, owner order delete with stock rules, cash meet-up details and validation, required size and color for Shirts/T-Shirts, rejecting sizes/colors the owner did not configure, and separate order lines for the same model in different sizes or colors.
 
 Build check for both frontends (also type-checks TypeScript):
 
@@ -106,16 +106,16 @@ Public (customer app):
 - `GET /api/products?category=&q=` — visible products (featured first)
 - `GET /api/settings` — storefront settings
 - `GET /api/wallpaper`, `GET /api/logo`, `GET /api/hero-image` — the uploaded background, logo and hero photo
-- `POST /api/orders` — place an order (name, payment, cash meet-up date/place, delivery date; validates stock, decreases stock, merges into the open `new` order for the same email)
+- `POST /api/orders` — place an order (name, payment, cash meet-up date/place, delivery date, items with `size` and `color`; Shirts and T-Shirts require an available size and color; validates stock, decreases stock, merges into the open `new` order for the same email, and keeps different sizes/colors as separate lines)
 - `GET /api/orders?email=` — the customer's orders by email
-- `PATCH /api/orders/{id}` — customer edits items and meet-up details while the order is still `new`
+- `PATCH /api/orders/{id}` — customer edits items (quantity, size, color) and meet-up details while the order is still `new`
 - `DELETE /api/orders/{id}?email=` — customer deletes their own `new` order and gets the stock back
 - `GET /api/health`
 
 Owner only (need `X-Owner-Key` header, obtained by logging in with the passcode):
 
 - `POST /api/owner/login`
-- `GET /api/owner/products`, `POST /api/owner/products`, `PUT /api/owner/products/{id}`, `DELETE /api/owner/products/{id}`
+- `GET /api/owner/products`, `POST /api/owner/products`, `PUT /api/owner/products/{id}`, `DELETE /api/owner/products/{id}` — products include `sizes` and `colors` lists; Shirts and T-Shirts need at least one size and one color
 - `GET /api/owner/settings`, `PUT /api/owner/settings`
 - `GET /api/owner/orders`, `PATCH /api/owner/orders/{id}/status`, `DELETE /api/owner/orders/{id}` — delete any order; stock returns only for `new` and `preparing` orders
 - `GET /api/owner/stats`
@@ -146,7 +146,7 @@ cd backend
 uv run alembic upgrade head
 ```
 
-`0001_initial` creates `products`, `store_settings`, `orders` and `order_items`. `0005_customer_orders` adds payment and delivery details (`payment`, `meet_at`, `meet_place`, `deliver_at`) to orders. On startup the app also calls `create_all` and seeds demo data if the tables are empty, which makes local development easy.
+`0001_initial` creates `products`, `store_settings`, `orders` and `order_items`. `0005_customer_orders` adds payment and delivery details (`payment`, `meet_at`, `meet_place`, `deliver_at`) to orders. `0007_order_item_color` adds `order_items.color` (old rows default to empty text). Existing `products.sizes` and `products.colors` CSV columns are kept as they are. On startup the app also calls `create_all` and seeds demo data if the tables are empty, which makes local development easy.
 
 ## Shortcuts (Make)
 

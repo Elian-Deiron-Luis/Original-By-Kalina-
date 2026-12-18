@@ -1,11 +1,12 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Category = Literal[
     "tshirt", "shirt", "shorts", "pants", "sneakers", "shoes", "flipflops", "handbags", "caps"
 ]
 OrderStatus = Literal["new", "preparing", "shipped", "delivered", "cancelled"]
+SHIRT_CATEGORIES = {"tshirt", "shirt"}
 
 
 class ProductIn(BaseModel):
@@ -21,6 +22,25 @@ class ProductIn(BaseModel):
     image_url: str = Field(default="", max_length=4_000_000)
     featured: bool = False
     active: bool = True
+
+    @field_validator("sizes", "colors")
+    @classmethod
+    def clean_options(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for value in values:
+            item = value.strip()
+            if item and item not in cleaned:
+                cleaned.append(item)
+        return cleaned
+
+    @model_validator(mode="after")
+    def require_shirt_options(self) -> "ProductIn":
+        if self.category in SHIRT_CATEGORIES:
+            if not self.sizes:
+                raise ValueError("Add at least one size for T-Shirts and Shirts.")
+            if not self.colors:
+                raise ValueError("Add at least one available color for T-Shirts and Shirts.")
+        return self
 
 
 class ProductOut(BaseModel):
@@ -75,6 +95,7 @@ class SettingsOut(SettingsBase):
 class OrderItemIn(BaseModel):
     product_id: int
     size: str = Field(default="", max_length=20)
+    color: str = Field(default="", max_length=60)
     quantity: int = Field(ge=1, le=100)
 
 
@@ -96,6 +117,8 @@ class OrderCreateIn(BaseModel):
 class CustomerOrderItemIn(BaseModel):
     product_id: int
     quantity: int = Field(ge=1, le=100)
+    size: str = Field(default="", max_length=20)
+    color: str = Field(default="", max_length=60)
 
 
 class CustomerOrderUpdate(BaseModel):
@@ -113,6 +136,7 @@ class OrderItemOut(BaseModel):
     name: str
     category: str
     size: str
+    color: str
     unit_price_cents: int
     quantity: int
 

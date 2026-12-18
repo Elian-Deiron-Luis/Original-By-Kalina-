@@ -1020,7 +1020,8 @@
   font-weight: 700;
 }
 
-.purchase-field input {
+.purchase-field input,
+.purchase-field select {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid var(--line);
@@ -1031,7 +1032,8 @@
   font-size: 0.88rem;
 }
 
-.purchase-field input:focus {
+.purchase-field input:focus,
+.purchase-field select:focus {
   outline: 2px solid #c9a58a;
   outline-offset: 1px;
 }
@@ -1614,6 +1616,30 @@
 .order-edit-row__copy span {
   color: var(--muted);
   font-size: 0.7rem;
+}
+
+.order-edit-row__variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.order-edit-row__variants select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.72rem;
+}
+
+.order-edit-row__variants select:focus {
+  outline: 2px solid #c9a58a;
+  outline-offset: 1px;
 }
 
 .order-edit-row__qty input {

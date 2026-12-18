@@ -159,6 +159,7 @@ export function OrdersPanel({ ownerKey, orders, currencySymbol, onRefresh }: Ord
                         <span>
                           {item.quantity} × {item.name}
                           {item.size ? ` · Size ${item.size}` : ""}
+                          {item.color ? ` · Color ${item.color}` : ""}
                         </span>
                         <span>{formatMoney(item.unit_price_cents * item.quantity, currencySymbol)}</span>
                       </li>

@@ -41,7 +41,8 @@ export function ProductsPanel({ ownerKey, products, currencySymbol, onRefresh }:
         (p) =>
           p.name.toLowerCase().includes(term) ||
           categoryLabel(p.category).toLowerCase().includes(term) ||
-          p.description.toLowerCase().includes(term),
+          p.description.toLowerCase().includes(term) ||
+          p.colors.some((color) => color.toLowerCase().includes(term)),
       )
     : products;
 
@@ -163,7 +164,16 @@ export function ProductsPanel({ ownerKey, products, currencySymbol, onRefresh }:
                       <div>
                         <strong>{product.name}</strong>
                         <small>
-                          {product.sizes.length > 0 ? `Sizes: ${product.sizes.join(", ")}` : "One size"}
+                          {product.sizes.length > 0
+                            ? `Sizes: ${product.sizes.join(", ")}`
+                            : product.category === "tshirt" || product.category === "shirt"
+                              ? "No sizes yet"
+                              : "One size"}
+                          {product.colors.length > 0
+                            ? ` · Colors: ${product.colors.join(", ")}`
+                            : product.category === "tshirt" || product.category === "shirt"
+                              ? " · No colors yet"
+                              : ""}
                         </small>
                       </div>
                     </div>
@@ -310,6 +320,17 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
       setError("Stock must be a whole number, zero or more.");
       return;
     }
+    const cleanSizes = splitList(sizes);
+    const cleanColors = splitList(colors);
+    const isShirt = category === "tshirt" || category === "shirt";
+    if (isShirt && cleanSizes.length === 0) {
+      setError("Add at least one size for T-Shirts and Shirts.");
+      return;
+    }
+    if (isShirt && cleanColors.length === 0) {
+      setError("Add at least one available color for T-Shirts and Shirts.");
+      return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -318,8 +339,8 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
         description: description.trim(),
         price_cents: priceCents,
         stock: stockNumber,
-        sizes: splitList(sizes),
-        colors: splitList(colors),
+        sizes: cleanSizes,
+        colors: cleanColors,
         image_url: imageUrl.trim(),
         featured,
         active,
@@ -330,6 +351,8 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
       setSaving(false);
     }
   }
+
+  const isShirt = category === "tshirt" || category === "shirt";
 
   return (
     <form class="form-card" onSubmit={submit}>
@@ -398,7 +421,9 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
         </div>
 
         <div class="field">
-          <label for="pf-sizes">Sizes (comma separated)</label>
+          <label for="pf-sizes">
+            {isShirt ? "Available sizes (comma separated) *" : "Sizes (comma separated)"}
+          </label>
           <input
             id="pf-sizes"
             type="text"
@@ -406,10 +431,13 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
             placeholder="S, M, L, XL"
             onInput={(e) => setSizes((e.currentTarget as HTMLInputElement).value)}
           />
+          {isShirt && <small>Customers must choose one of these sizes.</small>}
         </div>
 
         <div class="field">
-          <label for="pf-colors">Colors (comma separated)</label>
+          <label for="pf-colors">
+            {isShirt ? "Available colors (comma separated) *" : "Colors (comma separated)"}
+          </label>
           <input
             id="pf-colors"
             type="text"
@@ -417,6 +445,9 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
             placeholder="Cream, Black"
             onInput={(e) => setColors((e.currentTarget as HTMLInputElement).value)}
           />
+          {isShirt && (
+            <small>Customers can only choose the colors you write here.</small>
+          )}
         </div>
 
         <div class="field span-2">

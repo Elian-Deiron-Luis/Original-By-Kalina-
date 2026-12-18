@@ -1,10 +1,12 @@
 import type { Order, OwnerStats, Product } from "../../shared/types";
 
 export function splitList(value: string): string[] {
-  return value
-    .split(/[,\n]/)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const cleaned: string[] = [];
+  for (const part of value.split(/[,\n]/)) {
+    const item = part.trim();
+    if (item && !cleaned.includes(item)) cleaned.push(item);
+  }
+  return cleaned;
 }
 
 /** "45.50" or "45,50" -> 4550. Returns null when the text is not a valid price. */
