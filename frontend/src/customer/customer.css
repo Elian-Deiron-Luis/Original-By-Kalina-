@@ -97,7 +97,9 @@
 
 .shop-nav {
   display: flex;
-  gap: 32px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px clamp(14px, 1.8vw, 26px);
 }
 
 .shop-nav a {

@@ -28,7 +28,7 @@ def test_health_and_public_catalog(client: TestClient) -> None:
     assert settings["currency_symbol"] == "$"
 
     products = client.get("/api/products").json()
-    assert len(products) == 6
+    assert len(products) == 10
     assert all(set(p) >= {"id", "name", "category", "sizes", "colors", "stock"} for p in products)
     # featured products come first
     assert products[0]["featured"] is True
@@ -36,6 +36,12 @@ def test_health_and_public_catalog(client: TestClient) -> None:
     shoes = client.get("/api/products", params={"category": "shoes"}).json()
     assert len(shoes) == 2
     assert {p["category"] for p in shoes} == {"shoes"}
+
+    for category in ("caps", "shorts", "flipflops", "hand_luggage"):
+        found = client.get("/api/products", params={"category": category}).json()
+        assert len(found) == 1
+        assert found[0]["category"] == category
+    assert client.get("/api/products", params={"category": "pants"}).status_code == 400
 
     linen = client.get("/api/products", params={"q": "linen"}).json()
     assert len(linen) == 1
@@ -56,7 +62,7 @@ def test_owner_login_and_protection(client: TestClient) -> None:
 
     products = client.get("/api/owner/products", headers=owner_headers())
     assert products.status_code == 200
-    assert len(products.json()) == 6
+    assert len(products.json()) == 10
 
 
 def test_owner_edits_products_and_customers_see_it(client: TestClient) -> None:
@@ -88,6 +94,26 @@ def test_owner_edits_products_and_customers_see_it(client: TestClient) -> None:
     assert deleted.status_code == 204
     again = client.delete(f"/api/owner/products/{product_id}", headers=owner_headers())
     assert again.status_code == 404
+
+
+def test_owner_can_add_products_in_new_categories(client: TestClient) -> None:
+    for category in ("caps", "shorts", "flipflops", "hand_luggage"):
+        created = client.post(
+            "/api/owner/products",
+            json=new_product(name=f"Test {category}", category=category),
+            headers=owner_headers(),
+        )
+        assert created.status_code == 201
+        assert created.json()["category"] == category
+        found = client.get("/api/products", params={"category": category}).json()
+        assert any(p["name"] == f"Test {category}" for p in found)
+
+    bad = client.post(
+        "/api/owner/products",
+        json=new_product(category="pants"),
+        headers=owner_headers(),
+    )
+    assert bad.status_code == 422
 
 
 def test_owner_edits_storefront_settings(client: TestClient) -> None:

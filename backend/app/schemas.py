@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Category = Literal["tshirt", "shirt", "shoes"]
+Category = Literal["tshirt", "shirt", "shoes", "caps", "shorts", "flipflops", "hand_luggage"]
 OrderStatus = Literal["new", "preparing", "shipped", "delivered", "cancelled"]
 
 

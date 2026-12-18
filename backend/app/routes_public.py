@@ -15,7 +15,15 @@ from .seed import default_settings
 
 router = APIRouter()
 
-VALID_CATEGORIES = {"tshirt", "shirt", "shoes"}
+VALID_CATEGORIES = {
+    "tshirt",
+    "shirt",
+    "shoes",
+    "caps",
+    "shorts",
+    "flipflops",
+    "hand_luggage",
+}
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
