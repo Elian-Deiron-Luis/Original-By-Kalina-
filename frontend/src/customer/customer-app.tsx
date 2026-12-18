@@ -33,6 +33,7 @@ import {
 } from './store';
 import { PurchaseDialog, type PlaceOrderInput } from './purchase-dialog';
 import { OrderEditDialog } from './order-edit-dialog';
+import { PaymentDetailsDialog } from './payment-details-dialog';
 
 type Filter = 'All' | Category;
 
@@ -166,6 +167,7 @@ export function CustomerApp({
   const [wallpaperTint, setWallpaperTint] = useState<WallpaperTint | null>(null);
   const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [viewingPaymentOrder, setViewingPaymentOrder] = useState<Order | null>(null);
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
   const [ordersError, setOrdersError] = useState('');
   const [filter, setFilter] = useState<Filter>('All');
@@ -631,6 +633,15 @@ export function CustomerApp({
                         </span>
                         <div class="customer-order__foot-right">
                           <strong>{formatMoney(order.total)}</strong>
+                          {order.payment === 'card' && order.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              class="button button--ghost button--small"
+                              onClick={() => setViewingPaymentOrder(order)}
+                            >
+                              {t.orders.bankDetails}
+                            </button>
+                          )}
                           {order.status === 'new' && (
                             <>
                               <button
@@ -714,6 +725,14 @@ export function CustomerApp({
           lang={lang}
           onSave={handleUpdateOrder}
           onClose={() => setEditingOrder(null)}
+        />
+      )}
+
+      {viewingPaymentOrder && (
+        <PaymentDetailsDialog
+          order={viewingPaymentOrder}
+          lang={lang}
+          onClose={() => setViewingPaymentOrder(null)}
         />
       )}
     </div>

@@ -1263,6 +1263,11 @@
   font-size: 0.74rem;
 }
 
+.purchase-done .bank-table {
+  width: 100%;
+  text-align: left;
+}
+
 @media (max-width: 560px) {
   .purchase-grid,
   .purchase-payment {

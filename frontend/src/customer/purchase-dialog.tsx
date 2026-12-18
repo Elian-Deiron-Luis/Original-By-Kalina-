@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatMoney, type Order, type Product } from '../shared/demo-data';
 import { ArrowRightIcon, CheckIcon, CloseIcon } from '../shared/icons';
+import { BankTable } from './bank-table';
 import { getCopy, localeFor, localizeError, type Lang } from './i18n';
 
 export type PlaceOrderInput = {
@@ -322,24 +323,7 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
                   <strong>{t.purchase.sendStrong(formatMoney(total))}</strong>{' '}
                   {t.purchase.bankNoteTail}
                 </p>
-                <dl class="bank-table">
-                  <div>
-                    <dt>{t.purchase.bank}</dt>
-                    <dd>BHD</dd>
-                  </div>
-                  <div>
-                    <dt>{t.purchase.accountNumber}</dt>
-                    <dd class="bank-table__number">12096370019</dd>
-                  </div>
-                  <div>
-                    <dt>{t.purchase.accountName}</dt>
-                    <dd>Stanislav Kalina</dd>
-                  </div>
-                  <div>
-                    <dt>{t.purchase.reference}</dt>
-                    <dd class="bank-table__number">402-2232873-0</dd>
-                  </div>
-                </dl>
+                <BankTable lang={lang} />
               </>
             )}
 
@@ -401,6 +385,7 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
                 : t.purchase.summaryCard(validQuantity, product.name, formatMoney(total))}
             </p>
             <p class="purchase-demo-note">{t.purchase.demoNote}</p>
+            {payment === 'card' && <BankTable lang={lang} />}
             <button type="button" class="button button--primary" onClick={onClose}>
               {t.purchase.backToCatalog}
             </button>

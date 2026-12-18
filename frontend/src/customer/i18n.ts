@@ -110,6 +110,9 @@ const en = {
     deleteConfirm: (id: string) =>
       `Delete order ${id}? This cannot be undone and the pieces go back to the shop.`,
     deleteError: 'Could not delete the order.',
+    bankDetails: 'Bank details',
+    bankTitle: 'Bank details',
+    bankEyebrow: (id: string) => `Card payment · Order ${id}`,
   },
   footer: {
     categoriesAria: 'Catalog categories',
@@ -310,6 +313,9 @@ const es: typeof en = {
     deleteConfirm: (id: string) =>
       `¿Eliminar el pedido ${id}? Esto no se puede deshacer y las piezas vuelven a la tienda.`,
     deleteError: 'No se pudo eliminar el pedido.',
+    bankDetails: 'Datos bancarios',
+    bankTitle: 'Datos bancarios',
+    bankEyebrow: (id: string) => `Pago con tarjeta · Pedido ${id}`,
   },
   footer: {
     categoriesAria: 'Categorías del catálogo',
