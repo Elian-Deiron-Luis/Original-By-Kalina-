@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { formatMoney, type Order, type Product } from '../shared/demo-data';
+import { formatMoney, requiresSizeAndColor, type Order, type Product } from '../shared/demo-data';
 import { ArrowRightIcon, CheckIcon, CloseIcon } from '../shared/icons';
 import { BankTable } from './bank-table';
 import { getCopy, localeFor, localizeError, type Lang } from './i18n';
 
 export type PlaceOrderInput = {
   quantity: number;
+  size: string;
+  color: string;
   payment: 'card' | 'cash';
   meetDate: string;
   meetPlace: string;
@@ -44,6 +46,8 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
   const [step, setStep] = useState<Step>('details');
   const [placed, setPlaced] = useState<Order | null>(null);
   const [quantity, setQuantity] = useState('1');
+  const [size, setSize] = useState('');
+  const [color, setColor] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [payment, setPayment] = useState<Payment>('card');
   const [meetDate, setMeetDate] = useState('');
@@ -71,6 +75,12 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
   const validQuantity =
     Number.isInteger(quantityNumber) && quantityNumber > 0 ? quantityNumber : 0;
   const total = product.price * validQuantity;
+  const needsVariant = requiresSizeAndColor(product.category);
+  const hasSizes = product.sizes.length > 0;
+  const hasColors = product.colors.length > 0;
+  const canOrder = !needsVariant || (hasSizes && hasColors);
+  const variantText =
+    needsVariant && size && color ? t.purchase.variant(size, color) : '';
 
   function handleContinue() {
     if (!customerName.trim()) {
@@ -85,6 +95,20 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
       setError(t.purchase.stockError(product.stock));
       return;
     }
+    if (needsVariant) {
+      if (!hasSizes || !hasColors) {
+        setError(t.purchase.notReady);
+        return;
+      }
+      if (!size || !product.sizes.includes(size)) {
+        setError(t.purchase.sizeError);
+        return;
+      }
+      if (!color || !product.colors.includes(color)) {
+        setError(t.purchase.colorError);
+        return;
+      }
+    }
     setError('');
     setStep(payment);
   }
@@ -95,6 +119,8 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
     try {
       const order = await onPlaceOrder({
         quantity: validQuantity,
+        size: needsVariant ? size : '',
+        color: needsVariant ? color : '',
         payment,
         meetDate: payment === 'cash' ? meetDate : '',
         meetPlace: payment === 'cash' ? meetPlace.trim() : '',
@@ -184,6 +210,54 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
               </div>
             </div>
 
+            {needsVariant && (
+              <>
+                {!canOrder && <p class="purchase-note">{t.purchase.notReadyNote}</p>}
+                <div class="purchase-grid">
+                  <label class="purchase-field">
+                    <span>{t.purchase.sizeLabel}</span>
+                    <select
+                      value={size}
+                      disabled={!hasSizes}
+                      onChange={(event) => {
+                        setSize(event.currentTarget.value);
+                        setError('');
+                      }}
+                    >
+                      <option value="">
+                        {hasSizes ? t.purchase.chooseSize : t.purchase.noSizes}
+                      </option>
+                      {product.sizes.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label class="purchase-field">
+                    <span>{t.purchase.colorLabel}</span>
+                    <select
+                      value={color}
+                      disabled={!hasColors}
+                      onChange={(event) => {
+                        setColor(event.currentTarget.value);
+                        setError('');
+                      }}
+                    >
+                      <option value="">
+                        {hasColors ? t.purchase.chooseColor : t.purchase.noColors}
+                      </option>
+                      {product.colors.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </>
+            )}
+
             <label class="purchase-field">
               <span>{t.purchase.yourName}</span>
               <input
@@ -262,7 +336,12 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
               <button type="button" class="button button--ghost" onClick={onClose}>
                 {t.common.cancel}
               </button>
-              <button type="button" class="button button--primary" onClick={handleContinue}>
+              <button
+                type="button"
+                class="button button--primary"
+                disabled={!canOrder}
+                onClick={handleContinue}
+              >
                 {t.purchase.continue}
                 <ArrowRightIcon />
               </button>
@@ -276,6 +355,7 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
               <img src={product.image} alt="" />
               <div>
                 <strong>{product.name}</strong>
+                {variantText && <span>{variantText}</span>}
                 <span>
                   {validQuantity} × {formatMoney(product.price)}
                 </span>
@@ -378,11 +458,17 @@ export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: Purchas
                 ? t.purchase.summaryCash(
                     validQuantity,
                     product.name,
+                    variantText,
                     formatMoney(total),
                     prettyDate(meetDate, lang),
                     meetPlace.trim(),
                   )
-                : t.purchase.summaryCard(validQuantity, product.name, formatMoney(total))}
+                : t.purchase.summaryCard(
+                    validQuantity,
+                    product.name,
+                    variantText,
+                    formatMoney(total),
+                  )}
             </p>
             <p class="purchase-demo-note">{t.purchase.demoNote}</p>
             {payment === 'card' && <BankTable lang={lang} />}

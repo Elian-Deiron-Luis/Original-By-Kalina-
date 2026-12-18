@@ -19,6 +19,40 @@ import {
 
 const STORAGE_KEY = "obk_demo_v1";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const SHIRT_CATEGORIES = new Set(["tshirt", "shirt"]);
+
+function requiresOptions(category: string): boolean {
+  return SHIRT_CATEGORIES.has(category);
+}
+
+function cleanList(values: string[]): string[] {
+  const cleaned: string[] = [];
+  for (const value of values) {
+    const item = value.trim();
+    if (item && !cleaned.includes(item)) cleaned.push(item);
+  }
+  return cleaned;
+}
+
+function validateVariant(product: Product, size: string, color: string): void {
+  if (requiresOptions(product.category)) {
+    if (!size) throw new Error(`Please choose a size for ${product.name}.`);
+    if (!product.sizes.includes(size)) {
+      throw new Error(`Size ${size} is not available for ${product.name}.`);
+    }
+    if (!color) throw new Error(`Please choose a color for ${product.name}.`);
+    if (!product.colors.includes(color)) {
+      throw new Error(`Color ${color} is not available for ${product.name}.`);
+    }
+    return;
+  }
+  if (size && product.sizes.length > 0 && !product.sizes.includes(size)) {
+    throw new Error(`Size ${size} is not available for ${product.name}.`);
+  }
+  if (color && product.colors.length > 0 && !product.colors.includes(color)) {
+    throw new Error(`Color ${color} is not available for ${product.name}.`);
+  }
+}
 
 interface DemoData {
   products: Product[];
@@ -284,13 +318,21 @@ function cleanInput(input: ProductInput): ProductInput {
   if (!Number.isInteger(input.stock) || input.stock < 0) {
     throw new Error("Stock must be zero or more.");
   }
+  const sizes = cleanList(input.sizes);
+  const colors = cleanList(input.colors);
+  if (requiresOptions(input.category)) {
+    if (sizes.length === 0) throw new Error("Add at least one size for T-Shirts and Shirts.");
+    if (colors.length === 0) {
+      throw new Error("Add at least one available color for T-Shirts and Shirts.");
+    }
+  }
   return {
     ...input,
     name,
     description: input.description.trim(),
     image_url: input.image_url.trim(),
-    sizes: input.sizes.map((s) => s.trim()).filter(Boolean),
-    colors: input.colors.map((c) => c.trim()).filter(Boolean),
+    sizes,
+    colors,
   };
 }
 
@@ -409,33 +451,46 @@ export function demoCreateOrder(input: OrderCreateInput): Order {
   const t = nowIso();
   const email = (input.customer_email ?? "").trim().toLowerCase();
 
-  // Group by product + size so repeated lines combine cleanly.
-  const grouped = new Map<string, { product_id: number; size: string; quantity: number }>();
+  // Group by product + size + color so repeated lines combine cleanly.
+  const grouped = new Map<
+    string,
+    { product_id: number; size: string; color: string; quantity: number }
+  >();
   for (const raw of input.items) {
     const qty = Math.floor(raw.quantity);
     if (qty <= 0) throw new Error("Quantity must be at least 1.");
-    const key = `${raw.product_id}::${raw.size}`;
+    const size = (raw.size ?? "").trim();
+    const color = (raw.color ?? "").trim();
+    const key = `${raw.product_id}::${size}::${color}`;
     const existing = grouped.get(key);
     if (existing) existing.quantity += qty;
-    else grouped.set(key, { product_id: raw.product_id, size: raw.size, quantity: qty });
+    else grouped.set(key, { product_id: raw.product_id, size, color, quantity: qty });
   }
 
-  const resolved: { product: Product; size: string; quantity: number }[] = [];
+  const resolved: { product: Product; size: string; color: string; quantity: number }[] = [];
+  const requestedByProduct = new Map<number, number>();
   for (const line of grouped.values()) {
     const product = data.products.find((p) => p.id === line.product_id);
     if (!product || !product.active) throw new Error("One of the products is no longer available.");
-    if (product.stock < line.quantity) {
+    validateVariant(product, line.size, line.color);
+    requestedByProduct.set(
+      product.id,
+      (requestedByProduct.get(product.id) ?? 0) + line.quantity,
+    );
+    resolved.push({ product, size: line.size, color: line.color, quantity: line.quantity });
+  }
+
+  for (const [productId, quantity] of requestedByProduct) {
+    const product = data.products.find((p) => p.id === productId)!;
+    if (product.stock < quantity) {
       throw new Error(`Only ${product.stock} left of ${product.name}.`);
     }
-    if (line.size && product.sizes.length > 0 && !product.sizes.includes(line.size)) {
-      throw new Error(`Size ${line.size} is not available for ${product.name}.`);
-    }
-    resolved.push({ product, size: line.size, quantity: line.quantity });
   }
 
   // Decrement stock only after every line passed validation.
-  for (const line of resolved) {
-    line.product.stock -= line.quantity;
+  for (const [productId, quantity] of requestedByProduct) {
+    const product = data.products.find((p) => p.id === productId)!;
+    product.stock -= quantity;
   }
 
   const open = input.merge_open && email
@@ -448,7 +503,10 @@ export function demoCreateOrder(input: OrderCreateInput): Order {
   if (open) {
     for (const line of resolved) {
       const existing = open.items.find(
-        (item) => item.product_id === line.product.id && item.size === line.size,
+        (item) =>
+          item.product_id === line.product.id &&
+          item.size === line.size &&
+          item.color === line.color,
       );
       if (existing) {
         existing.quantity += line.quantity;
@@ -461,6 +519,7 @@ export function demoCreateOrder(input: OrderCreateInput): Order {
           name: line.product.name,
           category: line.product.category,
           size: line.size,
+          color: line.color,
           unit_price_cents: line.product.price_cents,
           quantity: line.quantity,
         });
@@ -490,6 +549,7 @@ export function demoCreateOrder(input: OrderCreateInput): Order {
     name: line.product.name,
     category: line.product.category,
     size: line.size,
+    color: line.color,
     unit_price_cents: line.product.price_cents,
     quantity: line.quantity,
   }));
@@ -543,17 +603,30 @@ export function demoUpdateCustomerOrder(id: number, input: CustomerOrderUpdateIn
     }
   }
 
-  const after = new Map<number, number>();
+  const afterLines = new Map<
+    string,
+    { productId: number; size: string; color: string; quantity: number }
+  >();
   for (const item of input.items) {
     if (!Number.isInteger(item.quantity) || item.quantity < 1) {
       throw new Error("Every piece needs a whole quantity of 1 or more.");
     }
-    after.set(item.product_id, (after.get(item.product_id) ?? 0) + item.quantity);
+    const size = (item.size ?? "").trim();
+    const color = (item.color ?? "").trim();
+    const key = `${item.product_id}::${size}::${color}`;
+    const existing = afterLines.get(key);
+    if (existing) existing.quantity += item.quantity;
+    else afterLines.set(key, { productId: item.product_id, size, color, quantity: item.quantity });
   }
-  if (after.size === 0) throw new Error("Keep at least one piece in the order.");
+  if (afterLines.size === 0) throw new Error("Keep at least one piece in the order.");
+
+  const afterByProduct = new Map<number, number>();
+  for (const line of afterLines.values()) {
+    afterByProduct.set(line.productId, (afterByProduct.get(line.productId) ?? 0) + line.quantity);
+  }
 
   const products = new Map<number, Product>();
-  for (const [productId, quantity] of after) {
+  for (const [productId, quantity] of afterByProduct) {
     const product = data.products.find((entry) => entry.id === productId);
     if (!product) throw new Error("One of the products is no longer available.");
     const available = product.stock + (before.get(productId) ?? 0);
@@ -563,43 +636,49 @@ export function demoUpdateCustomerOrder(id: number, input: CustomerOrderUpdateIn
     products.set(productId, product);
   }
 
-  for (const productId of new Set([...before.keys(), ...after.keys()])) {
-    const delta = (before.get(productId) ?? 0) - (after.get(productId) ?? 0);
+  for (const line of afterLines.values()) {
+    validateVariant(products.get(line.productId)!, line.size, line.color);
+  }
+
+  for (const productId of new Set([...before.keys(), ...afterByProduct.keys()])) {
+    const delta = (before.get(productId) ?? 0) - (afterByProduct.get(productId) ?? 0);
     if (delta === 0) continue;
     const product = products.get(productId) ?? data.products.find((entry) => entry.id === productId);
     if (product) product.stock += delta;
   }
 
-  const existingByProduct = new Map<number, OrderItem>();
+  const existingByKey = new Map<string, OrderItem>();
   for (const item of [...order.items]) {
-    if (
-      item.product_id !== null &&
-      after.has(item.product_id) &&
-      !existingByProduct.has(item.product_id)
-    ) {
-      existingByProduct.set(item.product_id, item);
-    } else {
-      order.items = order.items.filter((entry) => entry !== item);
+    if (item.product_id !== null) {
+      const key = `${item.product_id}::${item.size}::${item.color ?? ""}`;
+      if (afterLines.has(key) && !existingByKey.has(key)) {
+        existingByKey.set(key, item);
+        continue;
+      }
     }
+    order.items = order.items.filter((entry) => entry !== item);
   }
 
-  for (const [productId, quantity] of after) {
-    const product = products.get(productId)!;
-    const existing = existingByProduct.get(productId);
+  for (const [key, line] of afterLines) {
+    const product = products.get(line.productId)!;
+    const existing = existingByKey.get(key);
     if (existing) {
       existing.name = product.name;
       existing.category = product.category;
+      existing.size = line.size;
+      existing.color = line.color;
       existing.unit_price_cents = product.price_cents;
-      existing.quantity = quantity;
+      existing.quantity = line.quantity;
     } else {
       order.items.push({
         id: data.nextItemId++,
         product_id: product.id,
         name: product.name,
         category: product.category,
-        size: "",
+        size: line.size,
+        color: line.color,
         unit_price_cents: product.price_cents,
-        quantity,
+        quantity: line.quantity,
       });
     }
   }

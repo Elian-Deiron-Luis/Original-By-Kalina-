@@ -19,7 +19,13 @@ export type Product = {
   image: string;
   details: string;
   published: boolean;
+  sizes: string[];
+  colors: string[];
 };
+
+export function requiresSizeAndColor(category: Category): boolean {
+  return category === 'Shirts' || category === 'T-shirts';
+}
 
 export type OrderStatus = 'new' | 'preparing' | 'shipped' | 'delivered' | 'cancelled';
 
@@ -28,6 +34,8 @@ export type OrderLine = {
   name: string;
   quantity: number;
   unitPrice: number;
+  size?: string;
+  color?: string;
 };
 
 export type Order = {

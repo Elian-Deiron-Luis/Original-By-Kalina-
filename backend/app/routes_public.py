@@ -9,8 +9,15 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import Order, OrderItem, Product, StoreSettings, now_iso
-from .schemas import CustomerOrderUpdate, OrderCreateIn, OrderOut, ProductOut, SettingsOut
-from .serializers import order_out, product_out, settings_out
+from .schemas import (
+    SHIRT_CATEGORIES,
+    CustomerOrderUpdate,
+    OrderCreateIn,
+    OrderOut,
+    ProductOut,
+    SettingsOut,
+)
+from .serializers import order_out, product_out, settings_out, split_csv
 from .seed import default_settings
 
 router = APIRouter()
@@ -132,6 +139,37 @@ def normalize_email(value: str) -> str:
     return value.strip().lower()
 
 
+def validate_order_variant(product: Product, size: str, color: str) -> None:
+    sizes = split_csv(product.sizes)
+    colors = split_csv(product.colors)
+    if product.category in SHIRT_CATEGORIES:
+        if not size:
+            raise HTTPException(
+                status_code=400, detail=f"Please choose a size for {product.name}."
+            )
+        if size not in sizes:
+            raise HTTPException(
+                status_code=400, detail=f"Size {size} is not available for {product.name}."
+            )
+        if not color:
+            raise HTTPException(
+                status_code=400, detail=f"Please choose a color for {product.name}."
+            )
+        if color not in colors:
+            raise HTTPException(
+                status_code=400, detail=f"Color {color} is not available for {product.name}."
+            )
+        return
+    if size and sizes and size not in sizes:
+        raise HTTPException(
+            status_code=400, detail=f"Size {size} is not available for {product.name}."
+        )
+    if color and colors and color not in colors:
+        raise HTTPException(
+            status_code=400, detail=f"Color {color} is not available for {product.name}."
+        )
+
+
 @router.get("/orders", response_model=list[OrderOut])
 def customer_orders(
     email: str = Query(min_length=3, max_length=160),
@@ -148,10 +186,10 @@ def customer_orders(
 
 @router.post("/orders", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
 def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> OrderOut:
-    # Group repeated product + size lines together.
-    grouped: dict[tuple[int, str], int] = {}
+    # Group repeated product + size + color lines together.
+    grouped: dict[tuple[int, str, str], int] = {}
     for line in payload.items:
-        key = (line.product_id, line.size.strip())
+        key = (line.product_id, line.size.strip(), line.color.strip())
         grouped[key] = grouped.get(key, 0) + line.quantity
 
     settings = get_settings_or_create(db)
@@ -181,23 +219,26 @@ def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> Order
         order = open_order
 
     products_by_id: dict[int, Product] = {}
-    for (product_id, size), quantity in grouped.items():
-        product = db.get(Product, product_id)
-        if product is None or not product.active:
-            raise HTTPException(status_code=400, detail="One of the products is no longer available.")
-        sizes = [s.strip() for s in product.sizes.split(",") if s.strip()]
-        if size and sizes and size not in sizes:
-            raise HTTPException(
-                status_code=400, detail=f"Size {size} is not available for {product.name}."
-            )
+    requested_by_product: dict[int, int] = {}
+    for (product_id, size, color), quantity in grouped.items():
+        product = products_by_id.get(product_id)
+        if product is None:
+            product = db.get(Product, product_id)
+            if product is None or not product.active:
+                raise HTTPException(status_code=400, detail="One of the products is no longer available.")
+            products_by_id[product_id] = product
+        validate_order_variant(product, size, color)
+        requested_by_product[product_id] = requested_by_product.get(product_id, 0) + quantity
+
+    for product_id, quantity in requested_by_product.items():
+        product = products_by_id[product_id]
         if product.stock < quantity:
             raise HTTPException(
                 status_code=400, detail=f"Only {product.stock} left of {product.name}."
             )
-        products_by_id[product_id] = product
 
     if open_order is None:
-        for (product_id, size), quantity in grouped.items():
+        for (product_id, size, color), quantity in grouped.items():
             product = products_by_id[product_id]
             order.items.append(
                 OrderItem(
@@ -205,17 +246,20 @@ def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> Order
                     name=product.name,
                     category=product.category,
                     size=size,
+                    color=color,
                     unit_price_cents=product.price_cents,
                     quantity=quantity,
                 )
             )
     else:
-        for (product_id, size), quantity in grouped.items():
+        for (product_id, size, color), quantity in grouped.items():
             existing = next(
                 (
                     item
                     for item in order.items
-                    if item.product_id == product_id and item.size == size
+                    if item.product_id == product_id
+                    and item.size == size
+                    and item.color == color
                 ),
                 None,
             )
@@ -229,15 +273,17 @@ def create_order(payload: OrderCreateIn, db: Session = Depends(get_db)) -> Order
                         name=product.name,
                         category=product.category,
                         size=size,
+                        color=color,
                         unit_price_cents=product.price_cents,
                         quantity=quantity,
                     )
                 )
 
     # All lines are valid: take the stock.
-    for (product_id, _size), quantity in grouped.items():
-        products_by_id[product_id].stock -= quantity
-        products_by_id[product_id].updated_at = stamp
+    for product_id, quantity in requested_by_product.items():
+        product = products_by_id[product_id]
+        product.stock -= quantity
+        product.updated_at = stamp
 
     if open_order is None:
         order.customer_name = payload.customer_name
@@ -299,9 +345,13 @@ def update_customer_order(
         if item.product_id is not None:
             before[item.product_id] = before.get(item.product_id, 0) + item.quantity
 
-    after: dict[int, int] = {}
+    after_lines: dict[tuple[int, str, str], int] = {}
     for line in payload.items:
-        after[line.product_id] = after.get(line.product_id, 0) + line.quantity
+        key = (line.product_id, line.size.strip(), line.color.strip())
+        after_lines[key] = after_lines.get(key, 0) + line.quantity
+    after: dict[int, int] = {}
+    for (product_id, _size, _color), quantity in after_lines.items():
+        after[product_id] = after.get(product_id, 0) + quantity
 
     products: dict[int, Product] = {}
     for product_id, quantity in after.items():
@@ -315,6 +365,9 @@ def update_customer_order(
             )
         products[product_id] = product
 
+    for product_id, size, color in after_lines:
+        validate_order_variant(products[product_id], size, color)
+
     # Update the stock for every product whose quantity changed.
     for product_id in set(before) | set(after):
         delta = before.get(product_id, 0) - after.get(product_id, 0)
@@ -324,23 +377,23 @@ def update_customer_order(
                 product.stock += delta
                 product.updated_at = now_iso()
 
-    existing_by_product: dict[int, OrderItem] = {}
+    existing_by_key: dict[tuple[int, str, str], OrderItem] = {}
     for item in list(order.items):
-        if (
-            item.product_id is not None
-            and item.product_id in after
-            and item.product_id not in existing_by_product
-        ):
-            existing_by_product[item.product_id] = item
-        else:
-            order.items.remove(item)
+        if item.product_id is not None:
+            key = (item.product_id, item.size, item.color)
+            if key in after_lines and key not in existing_by_key:
+                existing_by_key[key] = item
+                continue
+        order.items.remove(item)
 
-    for product_id, quantity in after.items():
+    for (product_id, size, color), quantity in after_lines.items():
         product = products[product_id]
-        existing = existing_by_product.get(product_id)
+        existing = existing_by_key.get((product_id, size, color))
         if existing is not None:
             existing.name = product.name
             existing.category = product.category
+            existing.size = size
+            existing.color = color
             existing.unit_price_cents = product.price_cents
             existing.quantity = quantity
         else:
@@ -349,7 +402,8 @@ def update_customer_order(
                     product_id=product.id,
                     name=product.name,
                     category=product.category,
-                    size="",
+                    size=size,
+                    color=color,
                     unit_price_cents=product.price_cents,
                     quantity=quantity,
                 )

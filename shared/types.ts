@@ -105,6 +105,7 @@ export interface OrderItem {
   name: string;
   category: string;
   size: string;
+  color: string;
   unit_price_cents: number;
   quantity: number;
 }
@@ -132,6 +133,7 @@ export interface Order {
 export interface OrderCreateItem {
   product_id: number;
   size: string;
+  color?: string;
   quantity: number;
 }
 
@@ -148,9 +150,16 @@ export interface OrderCreateInput {
   items: OrderCreateItem[];
 }
 
+export interface CustomerOrderUpdateItemInput {
+  product_id: number;
+  quantity: number;
+  size?: string;
+  color?: string;
+}
+
 export interface CustomerOrderUpdateInput {
   email: string;
-  items: { product_id: number; quantity: number }[];
+  items: CustomerOrderUpdateItemInput[];
   meet_at?: string;
   meet_place?: string;
 }
@@ -159,6 +168,7 @@ export interface CartLine {
   productId: number;
   name: string;
   size: string;
+  color?: string;
   priceCents: number;
   imageUrl: string;
   quantity: number;

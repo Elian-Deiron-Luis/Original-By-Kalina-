@@ -317,6 +317,8 @@ export function CustomerApp({
     const order = await placeCustomerOrder({
       productId: purchaseProduct.id,
       quantity: input.quantity,
+      size: input.size,
+      color: input.color,
       payment: input.payment,
       email: email || 'guest@originalbykalina.demo',
       customerName: input.customerName,
@@ -621,7 +623,15 @@ export function CustomerApp({
                         )}
                       </div>
                       <p class="customer-order__items">
-                        {order.items.map((item) => `${item.name} × ${item.quantity}`).join(' · ')}
+                        {order.items
+                          .map((item) => {
+                            const meta = t.purchase.variant(
+                              item.size ?? '',
+                              item.color ?? '',
+                            );
+                            return `${item.name}${meta ? ` (${meta})` : ''} × ${item.quantity}`;
+                          })
+                          .join(' · ')}
                       </p>
                       <div class="customer-order__foot">
                         <span>
