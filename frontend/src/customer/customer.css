@@ -132,6 +132,46 @@
   right: 0;
 }
 
+.shop-header__right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 252, 247, 0.72);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.lang-toggle:hover {
+  border-color: var(--ink);
+  background: #fffdf9;
+}
+
+.lang-toggle:focus-visible {
+  outline: 2px solid #c9a58a;
+  outline-offset: 2px;
+}
+
+.lang-toggle .icon {
+  color: var(--accent);
+}
+
 .shop-header__cta {
   display: inline-flex;
   align-items: center;
@@ -691,6 +731,11 @@
   .shop-header__inner {
     padding-top: 13px;
     padding-bottom: 13px;
+    gap: 10px;
+  }
+
+  .shop-header__right {
+    gap: 8px;
   }
 
   .shop-header .brand__seal {
@@ -797,6 +842,23 @@
   }
 }
 
+@media (max-width: 560px) {
+  .shop-header__cta {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .shop-header__cta .icon {
+    color: var(--ink);
+  }
+}
+
 @media (max-width: 520px) {
   .shop-announcement {
     font-size: 0.62rem;
@@ -817,10 +879,6 @@
 }
 
 @media (max-width: 370px) {
-  .shop-header__cta .icon {
-    display: none;
-  }
-
   .shop-hero__tag {
     display: none;
   }
@@ -1237,6 +1295,14 @@
   border-radius: 28px;
   background: #fffcf7;
   box-shadow: 0 30px 70px -50px rgba(36, 28, 24, 0.6);
+}
+
+.shop-login__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
 .shop-login__card h1 {

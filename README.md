@@ -4,8 +4,8 @@ Clothing shop app with **two separate apps** and one shared backend:
 
 | App | Folder | Who uses it | What it does |
 | --- | --- | --- | --- |
-| **Customer catalog** | `frontend/` | Customers | Sign in with email (demo code), see the studio hero with video wallpaper and contrast colors, browse shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps, buy a piece (card or cash meet-up), and edit, delete or follow up on their own orders. Read-only: customers can never edit the shop. |
-| **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products (choose a product photo from the computer), edit everything customers see on the storefront, and see, update or delete every customer order (payment, meet-up day/place, delivery date). |
+| **Customer catalog** | `frontend/` | Customers | Sign in with email (demo code), see the studio hero with video wallpaper and contrast colors, switch between **English and Español**, browse shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps, buy a piece (card or cash meet-up), and edit, delete or follow up on their own orders. Read-only: customers can never edit the shop. |
+| **Owner studio** | `owner/` | Owner (passcode) | Add / edit / hide / delete products (choose a product photo from the computer), edit everything customers see on the storefront (including the Spanish words), and see, update or delete every customer order (payment, meet-up day/place, delivery date). |
 | **API** | `backend/` | Both apps | FastAPI + SQLAlchemy + Alembic. SQLite in development, Neon Postgres in production. |
 
 The owner app edits the customer app. Customers do not get any edit tools, and the API rejects edit requests without the owner passcode.
@@ -75,12 +75,13 @@ To use demo mode in dev servers, create `frontend/.env.local` and `owner/.env.lo
 
 1. Open the customer catalog and the owner studio.
 2. In the customer catalog, enter any email (or use Gmail / Apple), press **Send my code**, type the 6-digit demo code shown and enter the shop.
-3. In the owner studio, open **Storefront** and change the store name, announcement, logo, hero photo, wallpaper (photo or video) or any of the **customer words**. Save.
-4. Go back to the customer catalog and press refresh (F5). The new text, hero photo, video wallpaper and contrast colors appear.
+3. Press the **ES / EN** button in the customer header (or the login card) to switch between English and Español. In Spanish, the category names are camisas, camisetas, shorts, pantalones, tenis, zapatos, chancletas, carteras and gorras.
+4. In the owner studio, open **Storefront** and change the store name, announcement, logo, hero photo, wallpaper (photo or video) or any of the **customer words** (English and **Spanish words**). Save.
+5. Go back to the customer catalog and press refresh (F5). The new text, hero photo, video wallpaper and contrast colors appear. The language choice is saved in the browser.
 5. In the customer catalog, click a product, write your name, choose **Card (BHD bank transfer)** or **Cash (meet in person)**, pick the meet-up date and place, and confirm. Note the order code (`OBK-XXXXXX`).
 6. In **My orders**, see your order, the delivery reminder, and use **Edit order** to change the quantity or meet-up while the status is still **New**. Use **Delete order** to remove it; the pieces go back to the catalog.
 7. In the owner studio, open **Orders**. The order is there with the customer name, items, payment, meet-up date/place, delivery date and total. Change the status to **Preparing** or **Delivered** (after that, the customer can no longer edit or delete it). Use **Delete order** to remove any order; stock goes back for **New** and **Preparing** orders only.
-8. In the owner studio, open **Products**. Add a product and pick its category (Shirts, T-Shirts, Shorts, Pants, Sneakers, Shoes, Flip-flops, Handbags or Caps). Use **Choose image** to pick a product photo from your computer (up to 2 MB), or paste an image URL. Edit a price or hide a product. Refresh the customer catalog to see the change.
+8. In the owner studio, open **Products**. Add a product and pick its category (Shirts, T-Shirts, Shorts, Pants, Sneakers, Shoes, Flip-flops, Handbags or Caps). In Spanish those show as camisas, camisetas, shorts, pantalones, tenis, zapatos, chancletas, carteras and gorras. Use **Choose image** to pick a product photo from your computer (up to 2 MB), or paste an image URL. Edit a price or hide a product. Refresh the customer catalog to see the change.
 9. Try opening http://localhost:8000/api/owner/orders in the browser: it returns `401 Owner login required`, because only the owner app has the passcode.
 
 ## Tests

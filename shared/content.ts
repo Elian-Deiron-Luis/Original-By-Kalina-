@@ -13,6 +13,22 @@ export interface CustomerContent {
   footer_how_to: string;
   footer_steps: string;
   footer_credit: string;
+  tagline_es: string;
+  announcement_es: string;
+  hero_eyebrow_es: string;
+  hero_text_es: string;
+  hero_cta_primary_es: string;
+  hero_cta_secondary_es: string;
+  hero_points_es: string;
+  hero_sticker_es: string;
+  collection_eyebrow_es: string;
+  collection_title_es: string;
+  search_placeholder_es: string;
+  footer_questions_es: string;
+  footer_note_es: string;
+  footer_how_to_es: string;
+  footer_steps_es: string;
+  footer_credit_es: string;
 }
 
 export const DEFAULT_CONTENT: CustomerContent = {
@@ -32,6 +48,27 @@ export const DEFAULT_CONTENT: CustomerContent = {
   footer_steps:
     "Pick a piece and your size.\nAdd it to the cart.\nFill in your name and phone.\nWait for the owner to confirm.",
   footer_credit: "© {year} {store} · Catalog app",
+
+  // Spanish copy used when the customer switches the catalog to Español.
+  tagline_es: "Piezas suaves para mañanas sin prisa.",
+  announcement_es:
+    "La selección del estudio ya está aquí — piezas pensadas para vestir todos los días.",
+  hero_eyebrow_es: "{store} · Nueva temporada",
+  hero_text_es:
+    "Camisetas, camisas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras elegidas con cuidado. Elige tu talla, añádelo al carrito y envía tu pedido en unos pocos clics.",
+  hero_cta_primary_es: "Ver el catálogo",
+  hero_cta_secondary_es: "Contactar a la tienda",
+  hero_points_es: "Lotes pequeños\nPedidos fáciles\nEntrega fácil a tu puerta",
+  hero_sticker_es: "Piezas originales",
+  collection_eyebrow_es: "La colección",
+  collection_title_es: "Encuentra tu próxima pieza favorita",
+  search_placeholder_es: "Buscar camiseta, lino, tenis...",
+  footer_questions_es: "¿Preguntas sobre un pedido?",
+  footer_note_es: "Envía el código de tu pedido (OBK-...) cuando nos escribas.",
+  footer_how_to_es: "Cómo pedir",
+  footer_steps_es:
+    "Elige una pieza y tu talla.\nAñádela al carrito.\nEscribe tu nombre y teléfono.\nEspera a que el dueño confirme.",
+  footer_credit_es: "© {year} {store} · App del catálogo",
 };
 
 export const CONTENT_FIELDS: {
@@ -53,6 +90,33 @@ export const CONTENT_FIELDS: {
   { key: "footer_how_to", label: "Footer, how-to title" },
   { key: "footer_steps", label: "Footer, how-to steps (one per line)", multiline: true },
   { key: "footer_credit", label: "Footer, bottom line" },
+];
+
+export const CONTENT_FIELDS_ES: {
+  key: keyof CustomerContent;
+  label: string;
+  multiline?: boolean;
+}[] = [
+  { key: "tagline_es", label: "Spanish · Tagline (big hero title and footer line)" },
+  { key: "announcement_es", label: "Spanish · Announcement bar" },
+  { key: "hero_eyebrow_es", label: "Spanish · Hero, small line above the title" },
+  { key: "hero_text_es", label: "Spanish · Hero paragraph", multiline: true },
+  { key: "hero_cta_primary_es", label: "Spanish · Hero main button" },
+  { key: "hero_cta_secondary_es", label: "Spanish · Hero second button" },
+  { key: "hero_points_es", label: "Spanish · Hero bullet points (one per line)", multiline: true },
+  { key: "hero_sticker_es", label: "Spanish · Sticker on the hero photo" },
+  { key: "collection_eyebrow_es", label: "Spanish · Collection, small line" },
+  { key: "collection_title_es", label: "Spanish · Collection title" },
+  { key: "search_placeholder_es", label: "Spanish · Search box placeholder" },
+  { key: "footer_questions_es", label: "Spanish · Footer, contact title" },
+  { key: "footer_note_es", label: "Spanish · Footer, small note under the contact" },
+  { key: "footer_how_to_es", label: "Spanish · Footer, how-to title" },
+  {
+    key: "footer_steps_es",
+    label: "Spanish · Footer, how-to steps (one per line)",
+    multiline: true,
+  },
+  { key: "footer_credit_es", label: "Spanish · Footer, bottom line" },
 ];
 
 export function parseContent(raw: string | undefined): CustomerContent {

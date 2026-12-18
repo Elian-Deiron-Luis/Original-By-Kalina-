@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatMoney, type Order, type Product } from '../shared/demo-data';
 import { ArrowRightIcon, CheckIcon, CloseIcon } from '../shared/icons';
+import { getCopy, localeFor, localizeError, type Lang } from './i18n';
 
 export type PlaceOrderInput = {
   quantity: number;
@@ -12,6 +13,7 @@ export type PlaceOrderInput = {
 
 type PurchaseDialogProps = {
   product: Product;
+  lang: Lang;
   onPlaceOrder: (input: PlaceOrderInput) => Promise<Order | null>;
   onClose: () => void;
 };
@@ -26,17 +28,18 @@ function todayValue(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-function prettyDate(value: string): string {
+function prettyDate(value: string, lang: Lang): string {
   const date = new Date(`${value}T12:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(localeFor(lang), {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
   }).format(date);
 }
 
-export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialogProps) {
+export function PurchaseDialog({ product, lang, onPlaceOrder, onClose }: PurchaseDialogProps) {
+  const t = getCopy(lang);
   const [step, setStep] = useState<Step>('details');
   const [placed, setPlaced] = useState<Order | null>(null);
   const [quantity, setQuantity] = useState('1');
@@ -70,15 +73,15 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
 
   function handleContinue() {
     if (!customerName.trim()) {
-      setError('Write your name, so the owner knows who ordered.');
+      setError(t.purchase.nameError);
       return;
     }
     if (validQuantity < 1) {
-      setError('Choose how many pieces you want.');
+      setError(t.purchase.quantityError);
       return;
     }
     if (validQuantity > product.stock) {
-      setError(`Only ${product.stock} left in stock.`);
+      setError(t.purchase.stockError(product.stock));
       return;
     }
     setError('');
@@ -97,14 +100,16 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
         customerName: customerName.trim(),
       });
       if (!order) {
-        setError('Sorry, this piece just sold out. Close this window and pick another.');
+        setError(t.purchase.soldOutError);
         return;
       }
       setError('');
       setPlaced(order);
       setStep('done');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'We could not place the order. Try again.');
+      setError(
+        err instanceof Error ? localizeError(err.message, lang) : t.purchase.placeError,
+      );
     } finally {
       setSubmitting(false);
     }
@@ -112,11 +117,11 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
 
   function handleCashConfirm() {
     if (!meetDate) {
-      setError('Pick the day you want to meet.');
+      setError(t.purchase.meetDateError);
       return;
     }
     if (!meetPlace.trim()) {
-      setError('Write where you want to meet.');
+      setError(t.purchase.meetPlaceError);
       return;
     }
     void finishOrder();
@@ -140,18 +145,27 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
       >
         <div class="shop-dialog__head">
           <p class="eyebrow">
-            {step === 'done' ? 'Order summary' : step === 'details' ? 'Buy a piece' : 'Next step'}
+            {step === 'done'
+              ? t.purchase.eyebrowDone
+              : step === 'details'
+                ? t.purchase.eyebrowDetails
+                : t.purchase.eyebrowNext}
           </p>
           <h2 id="purchase-title">
             {step === 'details'
               ? product.name
               : step === 'cash'
-                ? 'When and where should we meet?'
+                ? t.purchase.titleCash
                 : step === 'card'
-                  ? 'Pay by card'
-                  : 'Thank you!'}
+                  ? t.purchase.titleCard
+                  : t.purchase.titleDone}
           </h2>
-          <button type="button" class="shop-dialog__close" onClick={onClose} aria-label="Close">
+          <button
+            type="button"
+            class="shop-dialog__close"
+            onClick={onClose}
+            aria-label={t.common.close}
+          >
             <CloseIcon />
           </button>
         </div>
@@ -163,16 +177,18 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
               <div>
                 <strong>{product.name}</strong>
                 <span>{product.details}</span>
-                <span class="purchase-piece__price">{formatMoney(product.price)} each</span>
+                <span class="purchase-piece__price">
+                  {formatMoney(product.price)} {t.purchase.each}
+                </span>
               </div>
             </div>
 
             <label class="purchase-field">
-              <span>Your name</span>
+              <span>{t.purchase.yourName}</span>
               <input
                 type="text"
                 maxLength={60}
-                placeholder="e.g. Ana Pérez"
+                placeholder={t.purchase.namePlaceholder}
                 value={customerName}
                 onInput={(event) => {
                   setCustomerName(event.currentTarget.value);
@@ -183,7 +199,7 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
 
             <div class="purchase-grid">
               <label class="purchase-field">
-                <span>How many do you want?</span>
+                <span>{t.purchase.quantityLabel}</span>
                 <input
                   type="number"
                   min="1"
@@ -195,24 +211,22 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                     setError('');
                   }}
                 />
-                <small>
-                  {product.stock === 1 ? 'Only 1 left in stock' : `Only ${product.stock} left in stock`}
-                </small>
+                <small>{t.purchase.stockLeft(product.stock)}</small>
               </label>
 
               <div class="purchase-total" aria-live="polite">
-                <span>Total</span>
+                <span>{t.purchase.total}</span>
                 <strong>{formatMoney(total)}</strong>
                 <small>
                   {validQuantity > 0
                     ? `${validQuantity} × ${formatMoney(product.price)}`
-                    : 'Choose a quantity'}
+                    : t.purchase.chooseQuantity}
                 </small>
               </div>
             </div>
 
             <fieldset class="purchase-payment">
-              <legend>How will you pay?</legend>
+              <legend>{t.purchase.paymentLegend}</legend>
               <label class={`payment-option ${payment === 'card' ? 'payment-option--active' : ''}`}>
                 <input
                   type="radio"
@@ -221,8 +235,8 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                   checked={payment === 'card'}
                   onChange={() => setPayment('card')}
                 />
-                <span>Card</span>
-                <small>BHD bank transfer</small>
+                <span>{t.purchase.card}</span>
+                <small>{t.purchase.cardHint}</small>
               </label>
               <label class={`payment-option ${payment === 'cash' ? 'payment-option--active' : ''}`}>
                 <input
@@ -232,8 +246,8 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                   checked={payment === 'cash'}
                   onChange={() => setPayment('cash')}
                 />
-                <span>Cash</span>
-                <small>Meet in person</small>
+                <span>{t.purchase.cash}</span>
+                <small>{t.purchase.cashHint}</small>
               </label>
             </fieldset>
 
@@ -245,10 +259,10 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
 
             <div class="shop-dialog__actions">
               <button type="button" class="button button--ghost" onClick={onClose}>
-                Cancel
+                {t.common.cancel}
               </button>
               <button type="button" class="button button--primary" onClick={handleContinue}>
-                Continue
+                {t.purchase.continue}
                 <ArrowRightIcon />
               </button>
             </div>
@@ -271,12 +285,12 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
             {step === 'cash' ? (
               <>
                 <p class="purchase-note">
-                  You will pay <strong>{formatMoney(total)} in cash</strong> when you meet. Pick a
-                  day and a place.
+                  <strong>{t.purchase.cashPayStrong(formatMoney(total))}</strong>{' '}
+                  {t.purchase.cashNoteTail}
                 </p>
                 <div class="purchase-grid">
                   <label class="purchase-field">
-                    <span>Date</span>
+                    <span>{t.purchase.meetDate}</span>
                     <input
                       type="date"
                       min={todayValue()}
@@ -288,11 +302,11 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                     />
                   </label>
                   <label class="purchase-field">
-                    <span>Place</span>
+                    <span>{t.purchase.meetPlace}</span>
                     <input
                       type="text"
                       maxLength={80}
-                      placeholder="e.g. The studio, Santo Domingo"
+                      placeholder={t.purchase.meetPlacePlaceholder}
                       value={meetPlace}
                       onInput={(event) => {
                         setMeetPlace(event.currentTarget.value);
@@ -305,24 +319,24 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
             ) : (
               <>
                 <p class="purchase-note">
-                  Send <strong>{formatMoney(total)}</strong> to this BHD account and keep your
-                  receipt.
+                  <strong>{t.purchase.sendStrong(formatMoney(total))}</strong>{' '}
+                  {t.purchase.bankNoteTail}
                 </p>
                 <dl class="bank-table">
                   <div>
-                    <dt>Bank</dt>
+                    <dt>{t.purchase.bank}</dt>
                     <dd>BHD</dd>
                   </div>
                   <div>
-                    <dt>Account number</dt>
+                    <dt>{t.purchase.accountNumber}</dt>
                     <dd class="bank-table__number">12096370019</dd>
                   </div>
                   <div>
-                    <dt>Account name</dt>
+                    <dt>{t.purchase.accountName}</dt>
                     <dd>Stanislav Kalina</dd>
                   </div>
                   <div>
-                    <dt>Reference</dt>
+                    <dt>{t.purchase.reference}</dt>
                     <dd class="bank-table__number">402-2232873-0</dd>
                   </div>
                 </dl>
@@ -344,7 +358,7 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                   setStep('details');
                 }}
               >
-                Back
+                {t.common.back}
               </button>
               {step === 'cash' ? (
                 <button
@@ -353,7 +367,7 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                   disabled={submitting}
                   onClick={handleCashConfirm}
                 >
-                  {submitting ? 'Saving...' : 'Confirm'}
+                  {submitting ? t.common.saving : t.purchase.confirm}
                 </button>
               ) : (
                 <button
@@ -362,7 +376,7 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
                   disabled={submitting}
                   onClick={() => void finishOrder()}
                 >
-                  {submitting ? 'Saving...' : 'I understand'}
+                  {submitting ? t.common.saving : t.purchase.understand}
                 </button>
               )}
             </div>
@@ -375,17 +389,20 @@ export function PurchaseDialog({ product, onPlaceOrder, onClose }: PurchaseDialo
               <CheckIcon />
             </span>
             <p>
-              {placed ? `Order ${placed.id}: ` : ''}
+              {placed ? t.purchase.orderPrefix(placed.id) : ''}
               {payment === 'cash'
-                ? `You chose ${validQuantity} × ${product.name} for ${formatMoney(total)}, to pay in cash on ${prettyDate(meetDate)} at ${meetPlace.trim()}.`
-                : `You chose ${validQuantity} × ${product.name} for ${formatMoney(total)}, to pay by card to the BHD account.`}
+                ? t.purchase.summaryCash(
+                    validQuantity,
+                    product.name,
+                    formatMoney(total),
+                    prettyDate(meetDate, lang),
+                    meetPlace.trim(),
+                  )
+                : t.purchase.summaryCard(validQuantity, product.name, formatMoney(total))}
             </p>
-            <p class="purchase-demo-note">
-              The order is saved for the owner. No payment was taken online. If you order more
-              pieces, they are added to this order until the owner starts packing it.
-            </p>
+            <p class="purchase-demo-note">{t.purchase.demoNote}</p>
             <button type="button" class="button button--primary" onClick={onClose}>
-              Back to the catalog
+              {t.purchase.backToCatalog}
             </button>
           </div>
         )}

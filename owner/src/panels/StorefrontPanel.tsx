@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { formatMoney, type StoreSettings } from "../../../shared/types";
 import {
   CONTENT_FIELDS,
+  CONTENT_FIELDS_ES,
   parseContent,
   type CustomerContent,
 } from "../../../shared/content";
@@ -479,6 +480,39 @@ export function StorefrontPanel({ ownerKey, settings, onRefresh }: StorefrontPan
           </div>
 
           {CONTENT_FIELDS.map((field) => (
+            <div class={`field ${field.multiline ? "span-2" : ""}`} key={field.key}>
+              <label for={`sf-copy-${field.key}`}>{field.label}</label>
+              {field.multiline ? (
+                <textarea
+                  id={`sf-copy-${field.key}`}
+                  rows={3}
+                  value={content[field.key]}
+                  onInput={(e) =>
+                    updateContent(field.key, (e.currentTarget as HTMLTextAreaElement).value)
+                  }
+                />
+              ) : (
+                <input
+                  id={`sf-copy-${field.key}`}
+                  type="text"
+                  value={content[field.key]}
+                  onInput={(e) =>
+                    updateContent(field.key, (e.currentTarget as HTMLInputElement).value)
+                  }
+                />
+              )}
+            </div>
+          ))}
+
+          <div class="field span-2">
+            <label>Spanish words</label>
+            <small>
+              Shown when the customer chooses Español. Use {"{store}"} and {"{year}"} where
+              needed.
+            </small>
+          </div>
+
+          {CONTENT_FIELDS_ES.map((field) => (
             <div class={`field ${field.multiline ? "span-2" : ""}`} key={field.key}>
               <label for={`sf-copy-${field.key}`}>{field.label}</label>
               {field.multiline ? (
