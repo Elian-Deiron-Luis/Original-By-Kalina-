@@ -1503,7 +1503,9 @@
 
 .customer-order__foot-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
 }
 

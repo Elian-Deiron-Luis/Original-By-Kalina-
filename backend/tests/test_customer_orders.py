@@ -101,3 +101,103 @@ def test_customer_orders_can_merge_lookup_and_edit(client: TestClient) -> None:
         json={"email": "maria@example.com", "items": [{"product_id": 1, "quantity": 1}]},
     )
     assert locked.status_code == 400
+
+
+def test_customer_can_delete_own_new_order_only(client: TestClient) -> None:
+    base = {
+        "customer_name": "Maria",
+        "customer_phone": "",
+        "customer_email": "maria@example.com",
+        "items": [{"product_id": 1, "size": "", "quantity": 2}],
+    }
+    order = client.post("/api/orders", json=base).json()
+    assert public_stock(client)[1] == 22
+
+    # Another email cannot delete it.
+    assert (
+        client.delete(
+            f"/api/orders/{order['id']}", params={"email": "other@example.com"}
+        ).status_code
+        == 403
+    )
+    assert len(client.get("/api/owner/orders", headers=owner_headers()).json()) == 1
+
+    # The customer's own email (any letter case) can delete it, and stock comes back.
+    deleted = client.delete(
+        f"/api/orders/{order['id']}", params={"email": "MARIA@example.com"}
+    )
+    assert deleted.status_code == 204
+    assert public_stock(client)[1] == 24
+    assert client.get("/api/orders", params={"email": "maria@example.com"}).json() == []
+    assert client.get("/api/owner/orders", headers=owner_headers()).json() == []
+    assert (
+        client.delete(f"/api/orders/{order['id']}", params={"email": "maria@example.com"}).status_code
+        == 404
+    )
+
+    # Once the owner starts preparing it, the customer can no longer delete it.
+    preparing = client.post("/api/orders", json=base).json()
+    client.patch(
+        f"/api/owner/orders/{preparing['id']}/status",
+        json={"status": "preparing"},
+        headers=owner_headers(),
+    )
+    refused = client.delete(
+        f"/api/orders/{preparing['id']}", params={"email": "maria@example.com"}
+    )
+    assert refused.status_code == 400
+    assert len(client.get("/api/owner/orders", headers=owner_headers()).json()) == 1
+    assert public_stock(client)[1] == 22
+
+
+def test_owner_can_delete_orders_with_stock_rules(client: TestClient) -> None:
+    base = {
+        "customer_name": "Ana",
+        "customer_phone": "123",
+        "customer_email": "ana@example.com",
+        "items": [{"product_id": 1, "size": "", "quantity": 2}],
+    }
+
+    # Preparing: pieces never left the shop, so stock comes back.
+    preparing = client.post("/api/orders", json=base).json()
+    assert public_stock(client)[1] == 22
+    client.patch(
+        f"/api/owner/orders/{preparing['id']}/status",
+        json={"status": "preparing"},
+        headers=owner_headers(),
+    )
+    assert client.delete(f"/api/owner/orders/{preparing['id']}").status_code == 401
+    deleted = client.delete(
+        f"/api/owner/orders/{preparing['id']}", headers=owner_headers()
+    )
+    assert deleted.status_code == 204
+    assert public_stock(client)[1] == 24
+    again = client.delete(f"/api/owner/orders/{preparing['id']}", headers=owner_headers())
+    assert again.status_code == 404
+
+    # Shipped: pieces left the shop, so stock is not returned.
+    shipped = client.post("/api/orders", json=base).json()
+    client.patch(
+        f"/api/owner/orders/{shipped['id']}/status",
+        json={"status": "shipped"},
+        headers=owner_headers(),
+    )
+    assert (
+        client.delete(f"/api/owner/orders/{shipped['id']}", headers=owner_headers()).status_code
+        == 204
+    )
+    assert public_stock(client)[1] == 22
+
+    # Cancelled: stock was already returned when cancelled, so deleting must not add it again.
+    cancelled = client.post("/api/orders", json=base).json()
+    client.patch(
+        f"/api/owner/orders/{cancelled['id']}/status",
+        json={"status": "cancelled"},
+        headers=owner_headers(),
+    )
+    assert public_stock(client)[1] == 22
+    assert (
+        client.delete(f"/api/owner/orders/{cancelled['id']}", headers=owner_headers()).status_code
+        == 204
+    )
+    assert public_stock(client)[1] == 22

@@ -85,3 +85,13 @@ export async function updateCustomerOrderApi(
     body: JSON.stringify(input),
   });
 }
+
+export async function deleteCustomerOrderApi(id: number, email: string): Promise<void> {
+  if (IS_DEMO) {
+    demo.demoDeleteCustomerOrder(id, email);
+    return;
+  }
+  await request<void>(`/api/orders/${id}?email=${encodeURIComponent(email)}`, {
+    method: "DELETE",
+  });
+}

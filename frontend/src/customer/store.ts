@@ -6,6 +6,7 @@ import type {
 } from "../../../shared/types";
 import {
   assetUrl,
+  deleteCustomerOrderApi,
   fetchCustomerOrders,
   fetchProducts,
   fetchSettings,
@@ -247,6 +248,11 @@ export async function updateCustomerOrder(
     meet_place: order.payment === "cash" ? edit.meetPlace : undefined,
   });
   return mapOrder(updated);
+}
+
+export async function deleteCustomerOrder(order: Order, email: string): Promise<void> {
+  if (!order.backendId) throw new Error("This order cannot be deleted.");
+  await deleteCustomerOrderApi(order.backendId, email);
 }
 
 export { DEFAULT_STOREFRONT };
