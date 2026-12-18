@@ -15,6 +15,7 @@ import {
 } from "../api";
 import {
   DEFAULT_COPY,
+  DEFAULT_COPY_ES,
   DEFAULT_STOREFRONT,
   type Category,
   type Order,
@@ -22,6 +23,7 @@ import {
   type Product,
   type Storefront,
 } from "../shared/demo-data";
+import type { Lang } from "./i18n";
 
 export const CUSTOMER_ACCOUNT_KEY = "original-by-kalina:customer-account";
 
@@ -90,12 +92,14 @@ function mapProduct(product: ApiProduct, settings: StoreSettings): Product {
   };
 }
 
-function mapSettings(settings: StoreSettings): Storefront {
+function mapSettings(settings: StoreSettings, lang: Lang): Storefront {
   const content = parseContent(settings.content_json);
   const values = {
     store: settings.store_name || "Original By Kalina",
     year: String(new Date().getFullYear()),
   };
+  const isEs = lang === "es";
+  const base = isEs ? DEFAULT_COPY_ES : DEFAULT_COPY;
 
   const wallpaperSource =
     settings.wallpaper_url ||
@@ -103,6 +107,8 @@ function mapSettings(settings: StoreSettings): Storefront {
   const wallpaper = wallpaperSource ? assetUrl(wallpaperSource) : "";
   const wallpaperType: "image" | "video" =
     settings.wallpaper_type === "video" ? "video" : "image";
+
+  const taglineEs = content.tagline_es || settings.tagline || base.heroTitle;
 
   return {
     logo: settings.logo_url ? assetUrl(settings.logo_url) : "",
@@ -114,23 +120,50 @@ function mapSettings(settings: StoreSettings): Storefront {
       ? [assetUrl(settings.hero_image_url)]
       : [],
     copy: {
-      ...DEFAULT_COPY,
-      announcement: settings.announcement || "",
-      heroEyebrow: fillContent(content.hero_eyebrow, values),
-      heroTitle: settings.tagline || DEFAULT_COPY.heroTitle,
-      heroLead: content.hero_text || DEFAULT_COPY.heroLead,
-      heroCta: content.hero_cta_primary || DEFAULT_COPY.heroCta,
-      heroTagTitle: content.hero_sticker || DEFAULT_COPY.heroTagTitle,
-      collectionEyebrow: content.collection_eyebrow || DEFAULT_COPY.collectionEyebrow,
-      collectionTitle: content.collection_title || DEFAULT_COPY.collectionTitle,
-      footerLine: settings.tagline || DEFAULT_COPY.footerLine,
-      phone: settings.contact_phone || DEFAULT_COPY.phone,
-      instagram: settings.instagram || DEFAULT_COPY.instagram,
+      ...base,
+      announcement: settings.announcement
+        ? isEs
+          ? content.announcement_es || settings.announcement
+          : settings.announcement
+        : "",
+      heroEyebrow: fillContent(
+        isEs
+          ? content.hero_eyebrow_es || content.hero_eyebrow
+          : content.hero_eyebrow,
+        values,
+      ),
+      heroTitle: isEs
+        ? taglineEs
+        : settings.tagline || DEFAULT_COPY.heroTitle,
+      heroLead: isEs
+        ? content.hero_text_es || content.hero_text || base.heroLead
+        : content.hero_text || DEFAULT_COPY.heroLead,
+      heroCta: isEs
+        ? content.hero_cta_primary_es || content.hero_cta_primary || base.heroCta
+        : content.hero_cta_primary || DEFAULT_COPY.heroCta,
+      heroTagTitle: isEs
+        ? content.hero_sticker_es || content.hero_sticker || base.heroTagTitle
+        : content.hero_sticker || DEFAULT_COPY.heroTagTitle,
+      collectionEyebrow: isEs
+        ? content.collection_eyebrow_es ||
+          content.collection_eyebrow ||
+          base.collectionEyebrow
+        : content.collection_eyebrow || DEFAULT_COPY.collectionEyebrow,
+      collectionTitle: isEs
+        ? content.collection_title_es ||
+          content.collection_title ||
+          base.collectionTitle
+        : content.collection_title || DEFAULT_COPY.collectionTitle,
+      footerLine: isEs
+        ? taglineEs
+        : settings.tagline || DEFAULT_COPY.footerLine,
+      phone: settings.contact_phone || base.phone,
+      instagram: settings.instagram || base.instagram,
     },
   };
 }
 
-export async function loadShop(): Promise<{
+export async function loadShop(lang: Lang = "en"): Promise<{
   products: Product[];
   storefront: Storefront;
   settings: StoreSettings;
@@ -142,7 +175,7 @@ export async function loadShop(): Promise<{
   const products = apiProducts
     .filter((product) => product.active)
     .map((product) => mapProduct(product, settings));
-  return { products, storefront: mapSettings(settings), settings };
+  return { products, storefront: mapSettings(settings, lang), settings };
 }
 
 function mapOrder(order: ApiOrder): Order {

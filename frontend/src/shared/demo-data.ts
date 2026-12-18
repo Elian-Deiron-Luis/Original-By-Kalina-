@@ -77,7 +77,7 @@ export const DEFAULT_COPY: CustomerCopy = {
   heroEyebrow: 'Original By Kalina · The catalog',
   heroTitle: 'Pieces you’ll reach for, again and again.',
   heroLead:
-    'Shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and caps chosen for slow mornings, long days and everything in between.',
+    'Shirts, t-shirts, shorts, pants, sneakers, shoes, flip-flops, handbags and men’s caps chosen for slow mornings, long days and everything in between.',
   heroCta: 'Explore the collection',
   heroNote: '{count} pieces in the edit',
   heroTagLabel: 'This season',
@@ -86,6 +86,25 @@ export const DEFAULT_COPY: CustomerCopy = {
   collectionTitle: 'Find your everyday pieces.',
   collectionNote: 'A small, considered edit. New pieces arrive as the studio grows.',
   footerLine: 'A considered wardrobe for every day.',
+  phone: '809-495-9620',
+  instagram: 'Originals By Kalina',
+};
+
+export const DEFAULT_COPY_ES: CustomerCopy = {
+  announcement: 'La selección del estudio ya está aquí — piezas pensadas para vestir todos los días.',
+  headerCta: 'Ver la colección',
+  heroEyebrow: 'Original By Kalina · El catálogo',
+  heroTitle: 'Piezas que usarás una y otra vez.',
+  heroLead:
+    'Camisas, camisetas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras de hombre elegidas para mañanas tranquilas, días largos y todo lo que pasa entre medio.',
+  heroCta: 'Explorar la colección',
+  heroNote: '{count} piezas en la selección',
+  heroTagLabel: 'Esta temporada',
+  heroTagTitle: 'La selección diaria',
+  collectionEyebrow: 'La colección',
+  collectionTitle: 'Encuentra tus piezas de todos los días.',
+  collectionNote: 'Una selección pequeña y pensada. Llegan piezas nuevas a medida que el estudio crece.',
+  footerLine: 'Un guardarropa pensado para todos los días.',
   phone: '809-495-9620',
   instagram: 'Originals By Kalina',
 };
@@ -133,13 +152,11 @@ export function formatMoney(value: number): string {
   return `RD$${moneyFormatter.format(safe)}`;
 }
 
-const orderDateFormatter = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-});
-
-export function formatOrderDate(isoDate: string): string {
-  return orderDateFormatter.format(new Date(isoDate));
+export function formatOrderDate(isoDate: string, locale = 'en-US'): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(isoDate));
 }

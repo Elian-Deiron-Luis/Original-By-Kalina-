@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import {
   CATEGORY_ORDER,
   DEFAULT_STOREFRONT,
-  ORDER_STATUS_LABELS,
   formatMoney,
   formatOrderDate,
   sortOrdersNewestFirst,
@@ -14,7 +13,16 @@ import {
 } from '../shared/demo-data';
 import { BrandMark } from '../shared/brand-mark';
 import { ArrowDownIcon, BellIcon, SparkleIcon } from '../shared/icons';
+import { LanguageToggle } from '../shared/language-toggle';
 import { averageColor, wallpaperTint, type Rgb } from '../shared/contrast';
+import {
+  categoryLabel,
+  getCopy,
+  localeFor,
+  localizeError,
+  statusLabel,
+  type Lang,
+} from './i18n';
 import {
   deleteCustomerOrder,
   loadCustomerOrders,
@@ -25,6 +33,7 @@ import {
 } from './store';
 import { PurchaseDialog, type PlaceOrderInput } from './purchase-dialog';
 import { OrderEditDialog } from './order-edit-dialog';
+import { PaymentDetailsDialog } from './payment-details-dialog';
 
 type Filter = 'All' | Category;
 
@@ -45,13 +54,14 @@ function dayDifference(value: string): number {
   return Math.round((day - startOfDay(new Date())) / DAY_MS);
 }
 
-function deliveryLabel(value: string): string {
+function deliveryLabel(value: string, lang: Lang): string {
+  const t = getCopy(lang);
   const diff = dayDifference(value);
-  if (diff === 0) return 'today';
-  if (diff === 1) return 'tomorrow';
-  if (diff > 1) return `in ${diff} days`;
-  if (diff === -1) return 'yesterday';
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+  if (diff === 0) return t.delivery.today;
+  if (diff === 1) return t.delivery.tomorrow;
+  if (diff > 1) return t.delivery.inDays(diff);
+  if (diff === -1) return t.delivery.yesterday;
+  return new Intl.DateTimeFormat(localeFor(lang), { month: 'short', day: 'numeric' }).format(
     new Date(`${value.slice(0, 10)}T12:00:00`),
   );
 }
@@ -96,11 +106,14 @@ function shopStyle(wallpaper: string, tint: WallpaperTint | null): JSX.CSSProper
 
 function ProductCard({
   product,
+  lang,
   onBuy,
 }: {
   product: Product;
+  lang: Lang;
   onBuy: (product: Product) => void;
 }) {
+  const t = getCopy(lang);
   const soldOut = product.stock <= 0;
   const lowStock = !soldOut && product.stock <= product.lowStockAt;
 
@@ -111,15 +124,19 @@ function ProductCard({
         class="product-card__media"
         onClick={() => onBuy(product)}
         disabled={soldOut}
-        aria-label={soldOut ? `${product.name} is sold out` : `Buy ${product.name}`}
+        aria-label={
+          soldOut ? t.productCard.soldOutAria(product.name) : t.productCard.buyAria(product.name)
+        }
       >
         <img src={product.image} alt={product.name} />
-        {soldOut && <span class="product-card__badge">Sold out</span>}
-        {lowStock && <span class="product-card__badge">Only {product.stock} left</span>}
+        {soldOut && <span class="product-card__badge">{t.productCard.soldOut}</span>}
+        {lowStock && (
+          <span class="product-card__badge">{t.productCard.onlyLeft(product.stock)}</span>
+        )}
       </button>
       <div class="product-card__body">
         <div class="product-card__meta">
-          <span>{product.category}</span>
+          <span>{categoryLabel(product.category, lang)}</span>
           <strong>{formatMoney(product.price)}</strong>
         </div>
         <h3>{product.name}</h3>
@@ -129,7 +146,16 @@ function ProductCard({
   );
 }
 
-export function CustomerApp({ email = '' }: { email?: string }) {
+export function CustomerApp({
+  email = '',
+  lang,
+  onLangChange,
+}: {
+  email?: string;
+  lang: Lang;
+  onLangChange: (lang: Lang) => void;
+}) {
+  const t = getCopy(lang);
   const [products, setProducts] = useState<Product[]>([]);
   const [storefront, setStorefront] = useState<Storefront>(DEFAULT_STOREFRONT);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -141,23 +167,28 @@ export function CustomerApp({ email = '' }: { email?: string }) {
   const [wallpaperTint, setWallpaperTint] = useState<WallpaperTint | null>(null);
   const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [viewingPaymentOrder, setViewingPaymentOrder] = useState<Order | null>(null);
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
   const [ordersError, setOrdersError] = useState('');
   const [filter, setFilter] = useState<Filter>('All');
 
   const reload = useCallback(async () => {
     try {
-      const shop = await loadShop();
+      const shop = await loadShop(lang);
       setProducts(shop.products);
       setStorefront(shop.storefront);
       setOrders(await loadCustomerOrders(email));
       setLoadError('');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Could not load the catalog.');
+      setLoadError(
+        err instanceof Error
+          ? localizeError(err.message, lang)
+          : getCopy(lang).loading.errorDefault,
+      );
     } finally {
       setLoading(false);
     }
-  }, [email]);
+  }, [email, lang]);
 
   useEffect(() => {
     void reload();
@@ -304,9 +335,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
   }
 
   async function handleDeleteOrder(order: Order) {
-    const ok = window.confirm(
-      `Delete order ${order.id}? This cannot be undone and the pieces go back to the shop.`,
-    );
+    const ok = window.confirm(getCopy(lang).orders.deleteConfirm(order.id));
     if (!ok) return;
     setOrdersError('');
     setDeletingOrderId(order.id);
@@ -314,7 +343,11 @@ export function CustomerApp({ email = '' }: { email?: string }) {
       await deleteCustomerOrder(order, email);
       await reload();
     } catch (err) {
-      setOrdersError(err instanceof Error ? err.message : 'Could not delete the order.');
+      setOrdersError(
+        err instanceof Error
+          ? localizeError(err.message, lang)
+          : getCopy(lang).orders.deleteError,
+      );
     } finally {
       setDeletingOrderId(null);
     }
@@ -325,8 +358,8 @@ export function CustomerApp({ email = '' }: { email?: string }) {
       <div class="shop-login">
         <div class="shop-login__card">
           <BrandMark />
-          <p class="eyebrow">Original By Kalina · Customer app</p>
-          <h1>Opening the catalog...</h1>
+          <p class="eyebrow">{t.loading.eyebrow}</p>
+          <h1>{t.loading.title}</h1>
         </div>
       </div>
     );
@@ -337,8 +370,8 @@ export function CustomerApp({ email = '' }: { email?: string }) {
       <div class="shop-login">
         <div class="shop-login__card">
           <BrandMark />
-          <p class="eyebrow">Original By Kalina · Customer app</p>
-          <h1>We could not open the shop.</h1>
+          <p class="eyebrow">{t.loading.eyebrow}</p>
+          <h1>{t.loading.errorTitle}</h1>
           <p class="shop-login__error" role="alert">
             {loadError}
           </p>
@@ -350,7 +383,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
               void reload();
             }}
           >
-            Try again
+            {t.loading.tryAgain}
           </button>
         </div>
       </div>
@@ -398,8 +431,11 @@ export function CustomerApp({ email = '' }: { email?: string }) {
           <BellIcon />
           <span>
             {soonOrders.length === 1
-              ? `Order ${soonOrders[0].id} arrives ${deliveryLabel(soonOrders[0].deliverAt!)}.`
-              : `${soonOrders.length} orders arrive soon. Check My orders below.`}
+              ? t.reminder.single(
+                  soonOrders[0].id,
+                  deliveryLabel(soonOrders[0].deliverAt!, lang),
+                )
+              : t.reminder.many(soonOrders.length)}
           </span>
         </div>
       )}
@@ -407,7 +443,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
       <header class="shop-header">
         <div class="shop-header__inner">
           <BrandMark logo={storefront.logo} />
-          <nav class="shop-nav" aria-label="Catalog categories">
+          <nav class="shop-nav" aria-label={t.nav.categoriesAria}>
             {CATEGORY_ORDER.map((category) => (
               <a
                 key={category}
@@ -417,14 +453,22 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                   showCategory(category);
                 }}
               >
-                {category}
+                {categoryLabel(category, lang)}
               </a>
             ))}
           </nav>
-          <a class="shop-header__cta" href="#collection" onClick={handleAnchorClick}>
-            {copy.headerCta}
-            <ArrowDownIcon />
-          </a>
+          <div class="shop-header__right">
+            <LanguageToggle lang={lang} onChange={onLangChange} />
+            <a
+              class="shop-header__cta"
+              href="#collection"
+              aria-label={t.nav.headerCta}
+              onClick={handleAnchorClick}
+            >
+              {t.nav.headerCta}
+              <ArrowDownIcon />
+            </a>
+          </div>
         </div>
       </header>
 
@@ -452,8 +496,8 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                 src={heroMain}
                 alt={
                   heroMain === DEFAULT_HERO_MAIN
-                    ? 'Folded collared shirts in cream and burgundy on a wooden table'
-                    : 'Photo from the Original By Kalina studio'
+                    ? t.hero.mainAltDefault
+                    : t.hero.mainAltCustom
                 }
               />
             </figure>
@@ -462,8 +506,8 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                 src={heroSmall}
                 alt={
                   heroSmall === DEFAULT_HERO_SMALL
-                    ? 'A rail of soft neutral clothes in the studio'
-                    : 'Another studio photo from Original By Kalina'
+                    ? t.hero.smallAltDefault
+                    : t.hero.smallAltCustom
                 }
               />
             </figure>
@@ -475,10 +519,10 @@ export function CustomerApp({ email = '' }: { email?: string }) {
         </section>
 
         {heroGallery.length > 0 && (
-          <div class="shop-gallery" aria-label="More studio photos">
+          <div class="shop-gallery" aria-label={t.hero.galleryAria}>
             {heroGallery.map((src, index) => (
               <figure class="shop-gallery__item" key={`${index}-${src.slice(-24)}`}>
-                <img src={src} alt={`Studio photo ${index + 1}`} />
+                <img src={src} alt={t.hero.galleryAlt(index)} />
               </figure>
             ))}
           </div>
@@ -493,7 +537,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
             <p class="shop-section-head__note">{copy.collectionNote}</p>
           </div>
 
-          <div class="shop-filters" role="group" aria-label="Filter by category">
+          <div class="shop-filters" role="group" aria-label={t.collection.filtersAria}>
             {FILTERS.map((item) => (
               <button
                 key={item}
@@ -502,7 +546,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                 aria-pressed={filter === item}
                 onClick={() => setFilter(item)}
               >
-                {item}
+                {item === 'All' ? t.collection.all : categoryLabel(item, lang)}
                 <span>{countFor(item)}</span>
               </button>
             ))}
@@ -511,17 +555,26 @@ export function CustomerApp({ email = '' }: { email?: string }) {
           {filteredProducts.length > 0 ? (
             <div class="shop-grid">
               {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} onBuy={setPurchaseProduct} />
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  lang={lang}
+                  onBuy={setPurchaseProduct}
+                />
               ))}
             </div>
           ) : (
             <div class="shop-empty">
-              <p class="eyebrow">Coming soon</p>
-              <h3>Nothing in this edit yet.</h3>
-              <p>Check back soon — new pieces are on their way.</p>
+              <p class="eyebrow">{t.collection.emptyEyebrow}</p>
+              <h3>{t.collection.emptyTitle}</h3>
+              <p>{t.collection.emptyText}</p>
               {filter !== 'All' && (
-                <button type="button" class="button button--ghost" onClick={() => setFilter('All')}>
-                  View all pieces
+                <button
+                  type="button"
+                  class="button button--ghost"
+                  onClick={() => setFilter('All')}
+                >
+                  {t.collection.viewAll}
                 </button>
               )}
             </div>
@@ -532,12 +585,10 @@ export function CustomerApp({ email = '' }: { email?: string }) {
           <section class="shop-orders" aria-labelledby="shop-orders-title">
             <div class="shop-section-head">
               <div>
-                <p class="eyebrow">Your account · {email}</p>
-                <h2 id="shop-orders-title">My orders</h2>
+                <p class="eyebrow">{t.orders.accountEyebrow(email)}</p>
+                <h2 id="shop-orders-title">{t.orders.title}</h2>
               </div>
-              <p class="shop-section-head__note">
-                Your orders also show up in the owner studio.
-              </p>
+              <p class="shop-section-head__note">{t.orders.note}</p>
             </div>
 
             {ordersError && (
@@ -547,9 +598,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
             )}
 
             {myOrders.length === 0 ? (
-              <p class="shop-orders__empty">
-                No orders yet. Click a piece above to order it.
-              </p>
+              <p class="shop-orders__empty">{t.orders.empty}</p>
             ) : (
               <ul class="shop-orders__list">
                 {myOrders.map((order) => {
@@ -562,12 +611,12 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                       <div class="customer-order__top">
                         <span class="customer-order__id">{order.id}</span>
                         <span class="customer-order__status">
-                          {ORDER_STATUS_LABELS[order.status]}
+                          {statusLabel(order.status, lang)}
                         </span>
                         {soon && (
                           <span class="customer-order__soon">
                             <BellIcon />
-                            Arriving {deliveryLabel(order.deliverAt!)}
+                            {t.orders.arriving(deliveryLabel(order.deliverAt!, lang))}
                           </span>
                         )}
                       </div>
@@ -577,11 +626,22 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                       <div class="customer-order__foot">
                         <span>
                           {order.deliverAt
-                            ? `Delivery: ${deliveryLabel(order.deliverAt)}`
-                            : `Ordered ${formatOrderDate(order.placedAt)}`}
+                            ? t.orders.delivery(deliveryLabel(order.deliverAt, lang))
+                            : t.orders.ordered(
+                                formatOrderDate(order.placedAt, localeFor(lang)),
+                              )}
                         </span>
                         <div class="customer-order__foot-right">
                           <strong>{formatMoney(order.total)}</strong>
+                          {order.payment === 'card' && order.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              class="button button--ghost button--small"
+                              onClick={() => setViewingPaymentOrder(order)}
+                            >
+                              {t.orders.bankDetails}
+                            </button>
+                          )}
                           {order.status === 'new' && (
                             <>
                               <button
@@ -589,7 +649,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                                 class="button button--ghost button--small"
                                 onClick={() => setEditingOrder(order)}
                               >
-                                Edit order
+                                {t.orders.edit}
                               </button>
                               <button
                                 type="button"
@@ -597,7 +657,9 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                                 disabled={deletingOrderId === order.id}
                                 onClick={() => void handleDeleteOrder(order)}
                               >
-                                {deletingOrderId === order.id ? 'Deleting...' : 'Delete order'}
+                                {deletingOrderId === order.id
+                                  ? t.orders.deleting
+                                  : t.orders.delete}
                               </button>
                             </>
                           )}
@@ -630,7 +692,7 @@ export function CustomerApp({ email = '' }: { email?: string }) {
               )}
             </div>
           </div>
-          <ul class="shop-footer__categories" aria-label="Catalog categories">
+          <ul class="shop-footer__categories" aria-label={t.footer.categoriesAria}>
             {CATEGORY_ORDER.map((category) => (
               <li key={category}>
                 <button
@@ -638,18 +700,19 @@ export function CustomerApp({ email = '' }: { email?: string }) {
                   class="shop-footer__link"
                   onClick={() => showCategory(category)}
                 >
-                  {category}
+                  {categoryLabel(category, lang)}
                 </button>
               </li>
             ))}
           </ul>
-          <p class="shop-footer__note">Catalog preview · Original By Kalina</p>
+          <p class="shop-footer__note">{t.footer.note}</p>
         </div>
       </footer>
 
       {purchaseProduct && (
         <PurchaseDialog
           product={purchaseProduct}
+          lang={lang}
           onPlaceOrder={handlePlaceOrder}
           onClose={() => setPurchaseProduct(null)}
         />
@@ -659,8 +722,17 @@ export function CustomerApp({ email = '' }: { email?: string }) {
         <OrderEditDialog
           order={editingOrder}
           products={products}
+          lang={lang}
           onSave={handleUpdateOrder}
           onClose={() => setEditingOrder(null)}
+        />
+      )}
+
+      {viewingPaymentOrder && (
+        <PaymentDetailsDialog
+          order={viewingPaymentOrder}
+          lang={lang}
+          onClose={() => setViewingPaymentOrder(null)}
         />
       )}
     </div>

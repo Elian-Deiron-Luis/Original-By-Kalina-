@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatMoney, type Order, type Product } from '../shared/demo-data';
 import { AlertIcon, CloseIcon, TrashIcon } from '../shared/icons';
+import { getCopy, localizeError, type Lang } from './i18n';
 import type { CustomerOrderEdit } from './store';
 
 type OrderEditDialogProps = {
   order: Order;
   products: Product[];
+  lang: Lang;
   onSave: (edit: CustomerOrderEdit) => Promise<Order | null>;
   onClose: () => void;
 };
 
 type ItemDraft = { productId: string; quantity: string };
 
-export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditDialogProps) {
+export function OrderEditDialog({
+  order,
+  products,
+  lang,
+  onSave,
+  onClose,
+}: OrderEditDialogProps) {
+  const t = getCopy(lang);
   const [items, setItems] = useState<ItemDraft[]>(() =>
     order.items.map((item) => ({ productId: item.productId, quantity: String(item.quantity) })),
   );
@@ -59,19 +68,19 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
     }));
 
     if (clean.length === 0) {
-      setError('Keep at least one piece in the order.');
+      setError(t.orderEdit.keepOne);
       return;
     }
 
     if (clean.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) {
-      setError('Every piece needs a whole quantity of 1 or more.');
+      setError(t.orderEdit.wholeQuantity);
       return;
     }
 
     const tooMuch = clean.find((item) => item.quantity > availableFor(item.productId));
     if (tooMuch) {
-      const name = products.find((entry) => entry.id === tooMuch.productId)?.name ?? 'this piece';
-      setError(`Only ${availableFor(tooMuch.productId)} left of ${name}.`);
+      const name = products.find((entry) => entry.id === tooMuch.productId)?.name ?? '—';
+      setError(t.orderEdit.onlyLeft(availableFor(tooMuch.productId), name));
       return;
     }
 
@@ -83,13 +92,15 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
         meetPlace: order.payment === 'cash' ? meetPlace.trim() : undefined,
       });
       if (!updated) {
-        setError('We could not save the order. Check the quantities and try again.');
+        setError(t.orderEdit.saveFailedCheck);
         return;
       }
       setError('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'We could not save the order. Try again.');
+      setError(
+        err instanceof Error ? localizeError(err.message, lang) : t.orderEdit.saveFailed,
+      );
     } finally {
       setSaving(false);
     }
@@ -112,35 +123,36 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
         ref={dialogRef}
       >
         <div class="shop-dialog__head">
-          <p class="eyebrow">Your order</p>
-          <h2 id="order-edit-title">Edit {order.id}</h2>
-          <button type="button" class="shop-dialog__close" onClick={onClose} aria-label="Close">
+          <p class="eyebrow">{t.orderEdit.eyebrow}</p>
+          <h2 id="order-edit-title">{t.orderEdit.title(order.id)}</h2>
+          <button
+            type="button"
+            class="shop-dialog__close"
+            onClick={onClose}
+            aria-label={t.common.close}
+          >
             <CloseIcon />
           </button>
         </div>
 
         <div class="purchase-body">
-          <p class="purchase-note">
-            Change how many you want, or remove a piece. Stock is updated when you save.
-          </p>
+          <p class="purchase-note">{t.orderEdit.note}</p>
 
           <div class="order-edit-list">
             {items.map((item, index) => {
               const product = products.find((entry) => entry.id === item.productId);
               const oldLine = order.items.find((line) => line.productId === item.productId);
-              const name = product?.name ?? oldLine?.name ?? 'Removed piece';
+              const name = product?.name ?? oldLine?.name ?? t.orderEdit.removedPiece;
               const price = product?.price ?? oldLine?.unitPrice ?? 0;
               const available = availableFor(item.productId);
               return (
                 <div class="order-edit-row" key={`${item.productId}-${index}`}>
                   <div class="order-edit-row__copy">
                     <strong>{name}</strong>
-                    <span>
-                      {formatMoney(price)} each · {available} available
-                    </span>
+                    <span>{t.orderEdit.eachAvailable(formatMoney(price), available)}</span>
                   </div>
                   <label class="order-edit-row__qty">
-                    <span class="sr-only">Quantity for {name}</span>
+                    <span class="sr-only">{t.orderEdit.quantityAria(name)}</span>
                     <input
                       type="number"
                       min="1"
@@ -161,7 +173,7 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
                   <button
                     type="button"
                     class="button button--ghost button--small"
-                    aria-label={`Remove ${name}`}
+                    aria-label={t.orderEdit.removeAria(name)}
                     onClick={() => {
                       setItems((current) =>
                         current.filter((_, itemIndex) => itemIndex !== index),
@@ -179,7 +191,7 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
           {order.payment === 'cash' && (
             <div class="purchase-grid">
               <label class="purchase-field">
-                <span>Date</span>
+                <span>{t.orderEdit.meetDate}</span>
                 <input
                   type="date"
                   value={meetDate}
@@ -187,7 +199,7 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
                 />
               </label>
               <label class="purchase-field">
-                <span>Place</span>
+                <span>{t.orderEdit.meetPlace}</span>
                 <input
                   type="text"
                   maxLength={80}
@@ -200,7 +212,7 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
 
           {order.payment === 'card' && (
             <p class="purchase-note">
-              Payment: card to the BHD account (<strong>12096370019</strong>).
+              {t.orderEdit.cardPaymentStrong} (<strong>12096370019</strong>).
             </p>
           )}
 
@@ -212,16 +224,18 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
           )}
 
           <div class="purchase-total">
-            <span>New total</span>
+            <span>{t.orderEdit.newTotal}</span>
             <strong>{formatMoney(previewTotal)}</strong>
             <small>
-              {items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)} pieces
+              {t.orderEdit.pieces(
+                items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0),
+              )}
             </small>
           </div>
 
           <div class="shop-dialog__actions">
             <button type="button" class="button button--ghost" onClick={onClose}>
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -229,7 +243,7 @@ export function OrderEditDialog({ order, products, onSave, onClose }: OrderEditD
               disabled={saving}
               onClick={() => void handleSave()}
             >
-              {saving ? 'Saving...' : 'Save order'}
+              {saving ? t.common.saving : t.orderEdit.save}
             </button>
           </div>
         </div>
