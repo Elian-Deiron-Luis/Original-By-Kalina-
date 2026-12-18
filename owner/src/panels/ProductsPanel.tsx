@@ -11,6 +11,15 @@ import { createProduct, deleteProduct, updateProduct } from "../api";
 import { centsToInput, parseMoneyToCents, splitList } from "../helpers";
 import { IconClose, IconEdit, IconPlus, IconTrash } from "../components/Icons";
 
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the file."));
+    reader.readAsDataURL(file);
+  });
+}
+
 interface ProductsPanelProps {
   ownerKey: string;
   products: Product[];
@@ -249,10 +258,32 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
   const [sizes, setSizes] = useState(product?.sizes.join(", ") ?? "S, M, L");
   const [colors, setColors] = useState(product?.colors.join(", ") ?? "");
   const [imageUrl, setImageUrl] = useState(product?.image_url ?? "");
+  const [imageBusy, setImageBusy] = useState(false);
   const [featured, setFeatured] = useState(product?.featured ?? false);
   const [active, setActive] = useState(product?.active ?? true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  async function handleImageUpload(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Choose an image file from your computer.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("That image is too big. Use a photo under 2 MB.");
+      return;
+    }
+    setImageBusy(true);
+    try {
+      setImageUrl(await readAsDataUrl(file));
+    } catch {
+      setError("Could not read that file.");
+    } finally {
+      setImageBusy(false);
+    }
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -388,15 +419,52 @@ function ProductForm({ product, currencySymbol, onCancel, onSave }: ProductFormP
           />
         </div>
 
-        <div class="field">
-          <label for="pf-image">Image URL</label>
+        <div class="field span-2">
+          <label for="pf-image">Product photo</label>
+          <div class="wallpaper-editor">
+            <div class="wallpaper-editor__preview">
+              {imageUrl.trim() ? (
+                <img src={imageUrl.trim()} alt="" />
+              ) : (
+                <span>No photo yet · the category placeholder is used</span>
+              )}
+            </div>
+            <div class="wallpaper-editor__actions">
+              <label class="btn btn-ghost">
+                {imageBusy ? "Reading..." : imageUrl.trim() ? "Change photo" : "Choose image"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="sr-only"
+                  disabled={imageBusy || saving}
+                  onChange={(e) => {
+                    const input = e.currentTarget as HTMLInputElement;
+                    const file = input.files?.[0];
+                    input.value = "";
+                    void handleImageUpload(file);
+                  }}
+                />
+              </label>
+              {imageUrl.trim() && (
+                <button type="button" class="btn btn-ghost" onClick={() => setImageUrl("")}>
+                  Remove photo
+                </button>
+              )}
+              <small>Pick a JPG, PNG or WebP from your computer. Up to 2 MB.</small>
+            </div>
+          </div>
           <input
             id="pf-image"
             type="text"
-            value={imageUrl}
-            placeholder="/products/tshirt-1.svg or https://..."
+            value={imageUrl.startsWith("data:") ? "" : imageUrl}
+            placeholder={
+              imageUrl.startsWith("data:")
+                ? "Photo chosen from your computer"
+                : "/products/tshirt-1.svg or https://..."
+            }
             onInput={(e) => setImageUrl((e.currentTarget as HTMLInputElement).value)}
           />
+          <small>Or paste an image URL. Choosing a file replaces the URL.</small>
         </div>
 
         <div class="field span-2">

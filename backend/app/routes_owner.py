@@ -192,6 +192,24 @@ def owner_update_order_status(
     return order_out(order)
 
 
+@protected.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+def owner_delete_order(order_id: int, db: Session = Depends(get_db)) -> Response:
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    # Give the stock back only when the pieces never left the shop.
+    if order.status in {"new", "preparing"}:
+        for item in order.items:
+            if item.product_id is not None:
+                product = db.get(Product, item.product_id)
+                if product is not None:
+                    product.stock += item.quantity
+                    product.updated_at = now_iso()
+    db.delete(order)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @protected.get("/stats", response_model=StatsOut)
 def owner_stats(db: Session = Depends(get_db)) -> StatsOut:
     products = db.scalars(select(Product)).all()

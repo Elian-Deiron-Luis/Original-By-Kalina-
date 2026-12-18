@@ -147,3 +147,11 @@ export async function setOrderStatus(key: string, id: number, status: OrderStatu
     body: JSON.stringify({ status }),
   });
 }
+
+export async function deleteOrder(key: string, id: number): Promise<void> {
+  if (IS_DEMO) {
+    demo.demoDeleteOwnerOrder(id);
+    return;
+  }
+  await request<void>(`/api/owner/orders/${id}`, key, { method: "DELETE" });
+}
