@@ -55,7 +55,7 @@ export const DEFAULT_CONTENT: CustomerContent = {
     "La selección del estudio ya está aquí — piezas pensadas para vestir todos los días.",
   hero_eyebrow_es: "{store} · Nueva temporada",
   hero_text_es:
-    "Camisetas, camisas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras de hombre elegidas con cuidado. Elige tu talla, añádelo al carrito y envía tu pedido en unos pocos clics.",
+    "Camisetas, Camisas, Shorts, Pantalones, Tenis, Zapatos, Chancletas, Carteras y Gorras de Hombre elegidas con cuidado. Elige tu talla, añádelo al carrito y envía tu pedido en unos pocos clics.",
   hero_cta_primary_es: "Ver el catálogo",
   hero_cta_secondary_es: "Contactar a la tienda",
   hero_points_es: "Lotes pequeños\nPedidos fáciles\nEntrega fácil a tu puerta",

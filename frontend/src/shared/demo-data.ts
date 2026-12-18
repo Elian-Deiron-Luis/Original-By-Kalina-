@@ -96,7 +96,7 @@ export const DEFAULT_COPY_ES: CustomerCopy = {
   heroEyebrow: 'Original By Kalina · El catálogo',
   heroTitle: 'Piezas que usarás una y otra vez.',
   heroLead:
-    'Camisas, camisetas, shorts, pantalones, tenis, zapatos, chancletas, carteras y gorras de hombre elegidas para mañanas tranquilas, días largos y todo lo que pasa entre medio.',
+    'Camisas, Camisetas, Shorts, Pantalones, Tenis, Zapatos, Chancletas, Carteras y Gorras de Hombre elegidas para mañanas tranquilas, días largos y todo lo que pasa entre medio.',
   heroCta: 'Explorar la colección',
   heroNote: '{count} piezas en la selección',
   heroTagLabel: 'Esta temporada',

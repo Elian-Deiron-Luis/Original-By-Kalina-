@@ -32,7 +32,7 @@ const en = {
     Pants: 'Pants',
     Sneakers: 'Sneakers',
     Shoes: 'Shoes',
-    'Flip-flops': 'Flip-flops',
+    'Flip-flops': 'Flip-Flops',
     Handbags: 'Handbags',
     Caps: "Men's Caps",
   } as Record<Category, string>,
@@ -229,15 +229,15 @@ const en = {
 
 const es: typeof en = {
   categories: {
-    Shirts: 'camisas',
-    'T-shirts': 'camisetas',
-    Shorts: 'shorts',
-    Pants: 'pantalones',
-    Sneakers: 'tenis',
-    Shoes: 'zapatos',
-    'Flip-flops': 'chancletas',
-    Handbags: 'carteras',
-    Caps: 'gorras de hombre',
+    Shirts: 'Camisas',
+    'T-shirts': 'Camisetas',
+    Shorts: 'Shorts',
+    Pants: 'Pantalones',
+    Sneakers: 'Tenis',
+    Shoes: 'Zapatos',
+    'Flip-flops': 'Chancletas',
+    Handbags: 'Carteras',
+    Caps: 'Gorras de Hombre',
   },
   status: {
     new: 'Nuevo',

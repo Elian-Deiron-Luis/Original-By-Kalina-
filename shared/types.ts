@@ -16,7 +16,7 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: "pants", label: "Pants" },
   { id: "sneakers", label: "Sneakers" },
   { id: "shoes", label: "Shoes" },
-  { id: "flipflops", label: "Flip-flops" },
+  { id: "flipflops", label: "Flip-Flops" },
   { id: "handbags", label: "Handbags" },
   { id: "caps", label: "Men's Caps" },
 ];
